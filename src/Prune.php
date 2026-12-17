@@ -41,12 +41,8 @@ final class Prune {
 	 * @return array{rows: int, cap: int, retention_days: int}
 	 */
 	public static function status(): array {
-		global $wpdb;
-		$rows = Log::exists()
-			? (int) Log::quietly( static fn() => $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', Log::table() ) ) )
-			: 0;
 		return array(
-			'rows'           => $rows,
+			'rows'           => self::count(), // A missing table counts 0: the query fails quietly.
 			'cap'            => self::max_rows(),
 			'retention_days' => self::retention_days(),
 		);

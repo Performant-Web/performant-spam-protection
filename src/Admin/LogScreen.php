@@ -9,10 +9,11 @@ namespace Performant\SpamProtection\Admin;
 
 use Performant\SpamProtection\Log;
 use Performant\SpamProtection\Release;
+use Performant\SpamProtection\Settings;
 
 /**
  * One submenu under Settings and nothing elsewhere. Lists held submissions (LogTable), delivers them
- * (Not spam) and deletes them (single and bulk), and repairs a missing table. Loaded in admin only; adds nothing to other screens.
+ * (Not spam) and deletes them (single and bulk), and repairs a missing table. The Settings and Status tabs live here too. Loaded in admin only; adds nothing to other screens.
  */
 final class LogScreen {
 
@@ -81,6 +82,9 @@ final class LogScreen {
 		$redirect = self::handle();
 		if ( null !== $redirect && wp_safe_redirect( $redirect ) ) {
 			exit;
+		}
+		if ( 'status' === self::tab() ) {
+			add_action( 'admin_enqueue_scripts', array( StatusTab::class, 'enqueue' ) );
 		}
 	}
 
@@ -180,6 +184,17 @@ final class LogScreen {
 	public static function render(): void {
 		self::authorize();
 		echo '<div class="wrap"><h1>' . esc_html__( 'Spam Protection', 'performant-spam-protection' ) . '</h1>';
+		$tab = self::render_tabs();
+		if ( 'settings' === $tab ) {
+			Settings::render_form();
+			echo '</div>';
+			return;
+		}
+		if ( 'status' === $tab ) {
+			StatusTab::render();
+			echo '</div>';
+			return;
+		}
 		$summary = Log::summary();
 		if ( null === $summary ) {
 			self::render_missing();
@@ -195,6 +210,37 @@ final class LogScreen {
 		$table->search_box( __( 'Search', 'performant-spam-protection' ), 'perfspam-search' );
 		$table->display();
 		echo '</form></div>';
+	}
+
+	/**
+	 * The open tab: log, settings or status.
+	 */
+	private static function tab(): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- which tab to show, nothing changes.
+		$tab = isset( $_GET['tab'] ) && is_string( $_GET['tab'] ) ? sanitize_key( $_GET['tab'] ) : '';
+		return in_array( $tab, array( 'settings', 'status' ), true ) ? $tab : 'log';
+	}
+
+	/**
+	 * The Log, Settings and Status tabs.
+	 *
+	 * @return string The open tab.
+	 */
+	private static function render_tabs(): string {
+		$open = self::tab();
+		$tabs = array(
+			array( __( 'Log', 'performant-spam-protection' ), self::url(), 'log' === $open ),
+			array( __( 'Settings', 'performant-spam-protection' ), add_query_arg( 'tab', 'settings', self::url() ), 'settings' === $open ),
+			array( __( 'Status', 'performant-spam-protection' ), add_query_arg( 'tab', 'status', self::url() ), 'status' === $open ),
+		);
+		echo '<nav class="nav-tab-wrapper" aria-label="' . esc_attr__( 'Spam Protection', 'performant-spam-protection' ) . '">';
+		foreach ( $tabs as $tab ) {
+			$current = $tab[2] ? ' nav-tab-active' : '';
+			$aria    = $tab[2] ? ' aria-current="page"' : '';
+			echo '<a href="' . esc_url( $tab[1] ) . '" class="nav-tab' . esc_attr( $current ) . '"' . $aria . '>' . esc_html( $tab[0] ) . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $aria is a fixed string.
+		}
+		echo '</nav>';
+		return $open;
 	}
 
 	/**
@@ -234,9 +280,9 @@ final class LogScreen {
 	}
 
 	/**
-	 * The missing-table state, with Repair.
+	 * The missing-table state, with Repair. The Status tab shows it too.
 	 */
-	private static function render_missing(): void {
+	public static function render_missing(): void {
 		if ( null !== self::$repair_error ) {
 			/* translators: %s: the database's error message. */
 			$text = sprintf( __( 'Repair failed: %s', 'performant-spam-protection' ), self::$repair_error );
