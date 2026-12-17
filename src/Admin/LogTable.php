@@ -19,8 +19,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 require_once ABSPATH . 'wp-admin/includes/class-wp-list-table.php';
 
 /**
- * Lists held or released rows, newest first, 20 a page, with search, the Form and Reason filters
- * and Delete. Three queries: the summary (views, forms, missing table), the rows and their count,
+ * Lists held or released rows, newest first, 20 a page, with search, the Form and Reason filters,
+ * Not spam (on held rows) and Delete. Three queries: the summary (views, forms, missing table), the rows and their count,
  * plus one to prime the posts that comments were sent on.
  */
 final class LogTable extends \WP_List_Table {
@@ -146,12 +146,13 @@ final class LogTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Bulk Delete.
+	 * Bulk Not spam (Held view only) and Delete.
 	 *
 	 * @return array<string, string>
 	 */
 	protected function get_bulk_actions() {
-		return array( 'delete' => __( 'Delete', 'performant-spam-protection' ) );
+		$actions = 'held' === self::status() ? array( 'release' => __( 'Not spam', 'performant-spam-protection' ) ) : array();
+		return $actions + array( 'delete' => __( 'Delete', 'performant-spam-protection' ) );
 	}
 
 	/**
@@ -233,23 +234,34 @@ final class LogTable extends \WP_List_Table {
 	}
 
 	/**
-	 * When it was received, in site time, with the Delete action.
+	 * When it was received, in site time, with the Not spam (held rows) and Delete actions.
 	 *
 	 * @param array<string, mixed> $item Row.
 	 */
 	protected function column_received( $item ): string {
 		$format  = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
-		$delete  = add_query_arg(
-			array(
-				'action'   => 'delete',
-				'ids[]'    => (int) $item['id'],
-				'status'   => self::status(),
-				'_wpnonce' => wp_create_nonce( 'bulk-submissions' ),
-			),
-			LogScreen::url()
-		);
-		$actions = array( 'delete' => sprintf( '<a href="%s" class="submitdelete">%s</a>', esc_url( $delete ), esc_html__( 'Delete', 'performant-spam-protection' ) ) );
+		$actions = array();
+		if ( 'held' === $item['status'] ) {
+			$actions['release'] = sprintf( '<a href="%s">%s</a>', esc_url( $this->action_url( 'release', (int) $item['id'] ) ), esc_html__( 'Not spam', 'performant-spam-protection' ) );
+		}
+		$actions['delete'] = sprintf( '<a href="%s" class="submitdelete">%s</a>', esc_url( $this->action_url( 'delete', (int) $item['id'] ) ), esc_html__( 'Delete', 'performant-spam-protection' ) );
 		return esc_html( get_date_from_gmt( (string) $item['ts'], $format ) ) . $this->row_actions( $actions );
+	}
+
+	/**
+	 * A row action's link, with the bulk nonce.
+	 *
+	 * @param string $action release or delete.
+	 * @param int    $id     Row ID.
+	 */
+	private function action_url( string $action, int $id ): string {
+		$args = array(
+			'action'   => $action,
+			'ids[]'    => $id,
+			'status'   => self::status(),
+			'_wpnonce' => wp_create_nonce( LogScreen::DELETE_NONCE ),
+		);
+		return add_query_arg( $args, LogScreen::url() );
 	}
 
 	/**

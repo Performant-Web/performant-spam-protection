@@ -1,7 +1,7 @@
 <?php
 /**
  * WordPress comments: protect the comment form, judge each new comment, block and log what fails
- * (SPEC §6 F1, F2, F6).
+ * and deliver one marked Not spam (SPEC §6 F1, F2, F4, F6).
  *
  * @package Performant\SpamProtection
  */
@@ -10,6 +10,7 @@ namespace Performant\SpamProtection\Integrations;
 
 use Performant\SpamProtection\Assets;
 use Performant\SpamProtection\Log;
+use Performant\SpamProtection\Release;
 use Performant\SpamProtection\Verdict;
 
 /**
@@ -39,6 +40,7 @@ final class Comments {
 		add_action( 'pre_comment_on_post', array( self::class, 'mark_from_form' ) );
 		// Priority 1: before Akismet and anything else that looks at the comment.
 		add_filter( 'preprocess_comment', array( self::class, 'judge' ), 1 );
+		Release::register( self::FORM, array( self::class, 'deliver' ) );
 	}
 
 	/**
@@ -124,6 +126,50 @@ final class Comments {
 				'back_link' => true,
 			)
 		);
+	}
+
+	/**
+	 * Not spam: insert the stored comment through wp_new_comment(), as the anonymous visitor who sent
+	 * it, so kses, duplicate checks and the site's own moderation settings apply as usual (SPEC §6 F4).
+	 *
+	 * @param array<string, mixed> $row The log row.
+	 * @return true|\WP_Error
+	 */
+	public static function deliver( array $row ) {
+		$fields  = (array) $row['fields'];
+		$post_id = (int) ( $fields['post_id'] ?? $row['form_ref'] );
+		$post    = $post_id > 0 ? get_post( $post_id ) : null;
+		if ( ! $post || 'trash' === $post->post_status ) {
+			return new \WP_Error( 'perfspam_post_gone', __( 'The post this comment was for no longer exists.', 'performant-spam-protection' ) );
+		}
+		$commentdata = array(
+			'comment_post_ID'      => $post_id,
+			'comment_author'       => (string) ( $fields['author'] ?? '' ),
+			'comment_author_email' => (string) ( $fields['email'] ?? '' ),
+			'comment_author_url'   => (string) ( $fields['url'] ?? '' ),
+			'comment_content'      => (string) ( $fields['comment'] ?? '' ),
+			'comment_parent'       => (int) ( $fields['parent'] ?? 0 ),
+			'comment_type'         => 'comment',
+			'comment_author_IP'    => (string) $row['ip'],
+			'comment_agent'        => (string) $row['ua_short'],
+			'user_id'              => 0,
+		);
+		// As the visitor, not the admin: kses filters the content and moderation treats it as theirs.
+		$user_id         = get_current_user_id();
+		self::$from_form = false; // Our judgement stays off: this comment was already judged.
+		wp_set_current_user( 0 );
+		// No flood check: releasing two comments from one sender in a row is the admin's doing.
+		add_filter( 'wp_is_comment_flood', '__return_false', PHP_INT_MAX );
+		try {
+			$result = wp_new_comment( wp_slash( $commentdata ), true );
+		} finally {
+			remove_filter( 'wp_is_comment_flood', '__return_false', PHP_INT_MAX );
+			wp_set_current_user( $user_id );
+		}
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		return $result ? true : new \WP_Error( 'perfspam_comment_failed', __( 'The comment could not be saved.', 'performant-spam-protection' ) );
 	}
 
 	/**

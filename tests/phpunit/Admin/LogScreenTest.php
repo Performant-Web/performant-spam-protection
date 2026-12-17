@@ -138,6 +138,70 @@ class LogScreenTest extends WP_UnitTestCase {
 		$this->assertSame( 'held', Log::get( $id )['status'] );
 	}
 
+	public function test_not_spam_delivers_the_row_and_says_delivered() {
+		$this->login( 'administrator' );
+		$post_id = self::factory()->post->create();
+		$id      = Log::insert(
+			array(
+				'form'     => 'comments',
+				'form_ref' => (string) $post_id,
+				'reason'   => 'too_fast',
+				'fields'   => array(
+					'author'  => 'Ada',
+					'email'   => 'ada@example.com',
+					'comment' => 'A real enquiry',
+					'post_id' => $post_id,
+				),
+			)
+		);
+		$this->assertStringContainsString( 'Not spam', $this->render() );
+		$this->request_delete( array( $id ) );
+		$_REQUEST['action'] = 'release';
+		$redirect           = (string) LogScreen::handle();
+		$this->assertSame( 'released', Log::get( $id )['status'] );
+		$this->assertStringContainsString( 'released=1', $redirect );
+		$comments = get_comments(
+			array(
+				'post_id' => $post_id,
+				'status'  => 'all',
+			)
+		);
+		$this->assertCount( 1, $comments );
+
+		$_GET = array( 'released' => '1' );
+		$this->assertStringContainsString( 'Delivered.', $this->render() );
+	}
+
+	public function test_not_spam_that_fails_keeps_the_row_held_and_shows_why() {
+		$this->login( 'administrator' );
+		$id = $this->add();
+		wp_delete_post( 1, true );
+		$this->request_delete( array( $id ) );
+		$_REQUEST['action'] = 'release';
+		$redirect           = (string) LogScreen::handle();
+		$this->assertSame( 'held', Log::get( $id )['status'] );
+		$this->assertStringContainsString( 'release_failed=1', $redirect );
+
+		$_GET = array(
+			'released'       => '0',
+			'release_failed' => '1',
+		);
+		$this->assertStringContainsString( 'The post this comment was for no longer exists.', $this->render() );
+	}
+
+	public function test_not_spam_without_a_valid_nonce_does_nothing() {
+		$this->login( 'administrator' );
+		$id = $this->add();
+		$this->request_delete( array( $id ), 'wrong' );
+		$_REQUEST['action'] = 'release';
+		try {
+			LogScreen::handle();
+			$this->fail( 'Not spam ran without a valid nonce' );
+		} catch ( WPDieException $e ) {
+			$this->assertSame( 'held', Log::get( $id )['status'] );
+		}
+	}
+
 	public function test_delete_without_a_valid_nonce_does_nothing() {
 		$this->login( 'administrator' );
 		$id = $this->add();
