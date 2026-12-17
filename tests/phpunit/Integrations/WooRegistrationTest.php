@@ -239,7 +239,7 @@ class WooRegistrationTest extends WP_UnitTestCase {
 
 	private function woocommerce_only(): void {
 		if ( ! class_exists( 'WooCommerce', false ) ) {
-			$this->fail( 'Temporary (#37): a WooCommerce case would have skipped.' );
+			$this->markTestSkipped( 'WooCommerce is not loaded: run bin/dev up WOOCOMMERCE=on.' );
 		}
 	}
 }
