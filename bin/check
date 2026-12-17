@@ -281,7 +281,9 @@ check_e2e() {
 # SPEC §8's first budget, the part wp profile can measure: a front-end page
 # load makes no more queries with the plugin active than without it. Measured
 # with `wp profile stage` (all stages' queries), three times each way after two warm-up
-# loads, taking the lowest count. Our plugin is re-activated however it ends.
+# loads, taking the lowest count; both sides get the same number of tries. The
+# transient is set first because WooCommerce's Jetpack Connection re-reads it on
+# some loads only. Our plugin is re-activated however it ends.
 check_budget() {
 	local line
 	# shellcheck disable=SC2016 # expands inside the stack
@@ -302,12 +304,6 @@ check_budget() {
 		w plugin deactivate performant-spam-protection $net --quiet
 		queries >/dev/null; queries >/dev/null
 		off=$(lower)
-		# the bundled Jetpack Connection re-reads a transient on some loads only; a
-		# second pass with the plugin active lets the lower count win (issue 37).
-		w plugin activate performant-spam-protection $net --quiet
-		queries >/dev/null; queries >/dev/null
-		on2=$(lower)
-		[ "$on2" -lt "$on" ] && on=$on2
 		echo "front-end queries: active $on, inactive $off"
 		[ "$on" -le "$off" ]'
 	line="$(grep -m1 '^front-end queries:' "$LOGS/budget.log" || tail -n1 "$LOGS/budget.log")"
