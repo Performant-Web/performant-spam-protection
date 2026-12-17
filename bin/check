@@ -297,9 +297,11 @@ check_budget() {
 		w plugin deactivate performant-spam-protection $net --quiet
 		queries >/dev/null
 		off=$(lower)
-		hq() { w profile hook --all --spotlight --fields=callback,query_count --format=csv 2>/dev/null | awk -F, "\$2 > 0" | sort; }
-		w plugin activate performant-spam-protection $net --quiet; hon=$(hq | tr "\n" "|"); w plugin deactivate performant-spam-protection $net --quiet; hoff=$(hq | tr "\n" "|")
-		echo "front-end queries: active $on, inactive $off; DIAG on=[$hon] off=[$hoff]"
+		D=/var/www/html/wp-content/plugins/performant-spam-protection/tests/budget-diag.php
+		w plugin activate performant-spam-protection $net --quiet; w profile stage --require=$D >/dev/null; w profile stage --require=$D >/dev/null
+		w plugin deactivate performant-spam-protection $net --quiet; w profile stage --require=$D >/dev/null; w profile stage --require=$D >/dev/null
+		dq=$(diff <(sed "s/[0-9]\{3,\}/N/g" /tmp/perfspam-q-on | sort) <(sed "s/[0-9]\{3,\}/N/g" /tmp/perfspam-q-off | sort) | grep "^[<>]" | tr "\n" "|")
+		echo "front-end queries: active $on, inactive $off; DIAG $(wc -l < /tmp/perfspam-q-on)/$(wc -l < /tmp/perfspam-q-off) [$dq]"
 		[ "$on" -le "$off" ]'
 	line="$(grep -m1 '^front-end queries:' "$LOGS/budget.log" || tail -n1 "$LOGS/budget.log")"
 	if [ "$STATUS" = 0 ]; then
