@@ -90,10 +90,28 @@ class FormidableTest extends WP_UnitTestCase {
 
 	public function test_a_passing_submission_creates_its_entry_and_writes_no_row() {
 		$this->formidable_only();
+		$triggered = 0;
+		$failed    = '';
+		add_action(
+			'frm_trigger_email_action',
+			static function () use ( &$triggered ) {
+				++$triggered;
+			},
+			1
+		);
+		add_action(
+			'wp_mail_failed',
+			static function ( $error ) use ( &$failed ) {
+				$failed = $error->get_error_message();
+			}
+		);
 		$errors = $this->submit( $this->fields() );
 
 		$this->assertSame( array(), $errors );
 		$this->assertSame( 1, $this->entries() );
+		$this->assertSame( 1, count( \FrmFormAction::get_action_for_form( $this->form_id, 'email' ) ), 'The form has its email action.' );
+		$this->assertSame( 1, $triggered, 'Formidable ran the email action.' );
+		$this->assertSame( '', $failed, 'wp_mail did not fail.' );
 		$this->assertStringContainsString( 'Hello from Ada', $this->mail_body() );
 		$this->assertSame( 0, Log::query()['total'] );
 	}
