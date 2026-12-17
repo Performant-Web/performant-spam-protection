@@ -56,6 +56,9 @@ final class Plugin {
 		if ( defined( 'FLUENTFORM' ) ) {
 			Integrations\FluentForms::register();
 		}
+		if ( class_exists( 'FrmAppHelper' ) ) {
+			Integrations\Formidable::register();
+		}
 		if ( function_exists( 'bbpress' ) ) {
 			Integrations\BbPress::register();
 		}
