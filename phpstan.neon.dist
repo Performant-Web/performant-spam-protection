@@ -13,5 +13,6 @@ parameters:
 		- tests/phpstan-stubs/wpforms.php
 		- tests/phpstan-stubs/fluentforms.php
 		- tests/phpstan-stubs/bbpress.php
+		- tests/phpstan-stubs/wp-cli.php
 	bootstrapFiles:
 		- tests/phpstan-bootstrap.php

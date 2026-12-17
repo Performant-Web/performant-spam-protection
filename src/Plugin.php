@@ -60,6 +60,10 @@ final class Plugin {
 			Admin\LogScreen::register();
 			SiteHealth::register();
 		}
+		// Only under WP-CLI: web requests never load the command class (SPEC §6 F8).
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			Cli::register();
+		}
 
 		/**
 		 * Fires once the plugin has booted.
