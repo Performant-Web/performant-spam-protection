@@ -73,6 +73,13 @@ class SettingsTest extends WP_UnitTestCase {
 		$this->assertTrue( Settings::sanitize( array( 'deliver_without_js' => '1' ) )['deliver_without_js'] );
 	}
 
+	public function test_ip_storage_defaults_to_full_and_an_unknown_value_stores_full() {
+		$this->assertSame( 'full', Settings::get( 'ip_storage' ) );
+		$this->assertSame( 'full', Settings::sanitize( array( 'ip_storage' => 'bogus' ) )['ip_storage'] );
+		$this->assertSame( 'short', Settings::sanitize( array( 'ip_storage' => 'short' ) )['ip_storage'] );
+		$this->assertSame( 'none', Settings::sanitize( array( 'ip_storage' => 'none' ) )['ip_storage'] );
+	}
+
 	public function test_get_returns_the_default_until_saved() {
 		$this->assertSame( array(), Settings::get( 'allow_emails' ) );
 		update_option( Settings::OPTION, array( 'allow_ips' => array( '203.0.113.9' ) ) );

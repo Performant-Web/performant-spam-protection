@@ -17,6 +17,7 @@ Performant Spam Protection is in development and not yet released.
 
 = 0.1.0 =
 * In development.
+* Settings: choose whether the log keeps the full IP address, a shortened one, or none. It applies to submissions blocked from now on.
 * The blocked-submissions log table: created on activation (on every site of a network), kept on deactivation.
 * The log is pruned daily: rows older than 30 days are deleted, then the oldest rows above 1,000, 500 at a time. Both limits can be changed with the perfspam_retention_days and perfspam_max_rows filters.
 * The token: POST performant-spam/v1/token hands a visitor a signed token for a protected form, valid for 12 hours (filter perfspam_token_ttl). Nothing is stored to issue or check one, and the response is never cached. Integrations register their forms with the perfspam_forms filter.
