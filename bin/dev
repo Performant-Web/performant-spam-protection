@@ -270,6 +270,11 @@ install_site() {
 		for slug in $FORM_PLUGIN_SLUGS; do
 			wpcli plugin install "$slug" --activate "${network[@]}" >/dev/null || die "couldn't install $slug (it needs downloads.wordpress.org)"
 		done
+		# An install that reports success without leaving the plugin active must stop the stack
+		# here, not pass as "form plugins on" (issue #46: fluentform was missing from CI's stack).
+		for slug in $FORM_PLUGIN_SLUGS; do
+			wpcli plugin is-active "$slug" "${network[@]}" >/dev/null 2>&1 || die "$slug isn't active after install (FORM_PLUGINS=on)"
+		done
 	fi
 	if wpcli plugin is-installed action-scheduler >/dev/null 2>&1; then
 		wpcli plugin activate action-scheduler "${network[@]}" >/dev/null
