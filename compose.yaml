@@ -53,6 +53,10 @@ services:
         define( 'WP_DEBUG_LOG', true );
         define( 'WP_DEBUG_DISPLAY', false );
         define( 'SCRIPT_DEBUG', true );
+        // 256M for web and WP-CLI, as production hosts give WooCommerce (factory
+        // DECISIONS row 42); WordPress raises PHP's 128M default to it. With
+        // WooCommerce and the form plugins on, WP-CLI ran out at 128M.
+        define( 'WP_MEMORY_LIMIT', '256M' );
         // Query Monitor without its db.php drop-in, so the test suite's
         // database layer is WordPress's own.
         define( 'QM_DB_SYMLINK', false );
