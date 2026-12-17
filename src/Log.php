@@ -229,6 +229,40 @@ final class Log {
 	}
 
 	/**
+	 * Blocked in the last 7 and 30 days per form and reason, in one query (F7). Every status counts:
+	 * a row released or deleted later was still blocked.
+	 *
+	 * @param int $now Unix time to count back from.
+	 * @return array<int, array{form: string, reason: string, d7: int, d30: int}>|null Null when the table is missing.
+	 */
+	public static function blocked_counts( int $now ): ?array {
+		global $wpdb;
+		$rows = self::quietly(
+			static fn() => $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT form, reason, SUM( ts >= %s ) AS d7, COUNT(*) AS d30 FROM %i WHERE ts >= %s GROUP BY form, reason',
+					gmdate( 'Y-m-d H:i:s', $now - 7 * DAY_IN_SECONDS ),
+					self::table(),
+					gmdate( 'Y-m-d H:i:s', $now - 30 * DAY_IN_SECONDS )
+				),
+				ARRAY_A
+			)
+		);
+		if ( ! is_array( $rows ) || '' !== $wpdb->last_error ) {
+			return null;
+		}
+		return array_map(
+			static fn( $row ) => array(
+				'form'   => (string) $row['form'],
+				'reason' => (string) $row['reason'],
+				'd7'     => (int) $row['d7'],
+				'd30'    => (int) $row['d30'],
+			),
+			$rows
+		);
+	}
+
+	/**
 	 * Delete rows: the message and IP are emptied and the status set to deleted, so the counts stay.
 	 *
 	 * @param int[] $ids Row IDs.
