@@ -64,6 +64,9 @@ final class BbPress {
 		if ( self::TOPIC === $form ) {
 			return __( 'bbPress topics', 'performant-spam-protection' );
 		}
+		if ( 'bbpress' === $form ) { // Its switch on the Settings tab, for both forms.
+			return __( 'bbPress', 'performant-spam-protection' );
+		}
 		return self::REPLY === $form ? __( 'bbPress replies', 'performant-spam-protection' ) : (string) $name;
 	}
 

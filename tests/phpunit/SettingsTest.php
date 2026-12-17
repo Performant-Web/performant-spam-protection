@@ -7,6 +7,7 @@
 
 namespace Performant\SpamProtection\Tests;
 
+use Performant\SpamProtection\Plugin;
 use Performant\SpamProtection\Settings;
 use WP_UnitTestCase;
 
@@ -24,7 +25,9 @@ class SettingsTest extends WP_UnitTestCase {
 		global $wp_settings_errors;
 		$wp_settings_errors = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- reset between tests.
 		unregister_setting( Settings::OPTION, Settings::OPTION );
+		unregister_setting( Settings::OPTION, Plugin::FORMS_OFF );
 		delete_option( Settings::OPTION );
+		delete_option( Plugin::FORMS_OFF );
 		$_POST = array();
 		parent::tear_down();
 	}
@@ -113,5 +116,57 @@ class SettingsTest extends WP_UnitTestCase {
 		$this->assertFalse( current_user_can( $capability ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$this->assertTrue( current_user_can( $capability ) );
+	}
+
+	/**
+	 * The fieldset as the Settings tab posts it.
+	 *
+	 * @param string[] $ticked The ticked slugs.
+	 * @return array<string, mixed>
+	 */
+	private function posted( array $ticked ): array {
+		return array(
+			'form' => '1',
+			'on'   => $ticked,
+		);
+	}
+
+	public function test_saving_with_comments_unticked_stores_it_autoloaded() {
+		global $wpdb;
+		$ticked = array_values( array_diff( Plugin::active_integrations(), array( 'comments' ) ) );
+		update_option( Plugin::FORMS_OFF, $this->posted( $ticked ) );
+		$this->assertSame( array( 'comments' ), get_option( Plugin::FORMS_OFF ) );
+		$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", Plugin::FORMS_OFF ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertContains( $autoload, wp_autoload_values_to_autoload() );
+
+		update_option( Plugin::FORMS_OFF, $this->posted( Plugin::active_integrations() ) );
+		$this->assertSame( array(), get_option( Plugin::FORMS_OFF ), 'Ticking it again switches it back on.' );
+	}
+
+	public function test_an_unknown_slug_is_dropped() {
+		$this->assertSame( array( 'comments' ), Settings::sanitize_forms_off( array( 'comments', 'not-a-form', 42 ) ) );
+		$this->assertSame( array( 'registration' ), Settings::forms_off_from( array( 'comments', 'nope' ), array( 'comments', 'registration' ), array() ) );
+	}
+
+	public function test_an_inactive_integrations_stored_slug_is_kept() {
+		$listed = array( 'comments', 'registration' );
+		$this->assertSame( array( 'comments', 'cf7' ), Settings::forms_off_from( array( 'registration' ), $listed, array( 'cf7' ) ) );
+		$this->assertSame( array( 'cf7' ), Settings::forms_off_from( $listed, $listed, array( 'cf7', 'comments' ) ) );
+	}
+
+	public function test_a_save_without_the_fieldset_keeps_what_is_stored() {
+		update_option( Plugin::FORMS_OFF, array( 'comments' ) );
+		$this->assertSame( array( 'comments' ), Settings::sanitize_forms_off( null ) );
+	}
+
+	public function test_the_form_lists_each_active_integration_ticked_unless_switched_off() {
+		update_option( Plugin::FORMS_OFF, array( 'comments' ) );
+		ob_start();
+		Settings::render_form();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'Protect these forms', $html );
+		$this->assertStringContainsString( 'Unticked forms are not checked, and nothing from them is logged.', $html );
+		$this->assertMatchesRegularExpression( '/<input[^>]*value="comments"(?![^>]*checked)[^>]*>\s*Comments/', $html );
+		$this->assertMatchesRegularExpression( '/<input[^>]*value="registration"[^>]*checked[^>]*>\s*Registration/', $html );
 	}
 }

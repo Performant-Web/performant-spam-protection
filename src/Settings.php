@@ -47,13 +47,17 @@ final class Settings {
 	}
 
 	/**
-	 * Keep the option out of autoload, whoever adds it first.
+	 * Keep the settings out of autoload and the form switches in it, whoever adds them first: the
+	 * settings are read only when a submission is judged, the switches on every request.
 	 *
 	 * @param bool|null $autoload What WordPress would decide.
 	 * @param string    $option   The option's name.
 	 * @return bool|null
 	 */
 	public static function autoload( $autoload, $option ) {
+		if ( Plugin::FORMS_OFF === $option ) {
+			return true;
+		}
 		return self::OPTION === $option ? false : $autoload;
 	}
 
@@ -71,6 +75,49 @@ final class Settings {
 				'show_in_rest'      => false,
 			)
 		);
+		// Saved by the same form, so the same capability and the same "Settings saved." notice.
+		register_setting(
+			self::OPTION,
+			Plugin::FORMS_OFF,
+			array(
+				'type'              => 'array',
+				'sanitize_callback' => array( self::class, 'sanitize_forms_off' ),
+				'show_in_rest'      => false,
+			)
+		);
+	}
+
+	/**
+	 * Clean the form switches. From the tab: the ticked boxes, with a marker so that all unticked
+	 * still counts. From code: a list of switched-off slugs. Anything else keeps what is stored.
+	 *
+	 * @param mixed $input The submitted value.
+	 * @return string[] The switched-off slugs, known ones only.
+	 */
+	public static function sanitize_forms_off( $input ): array {
+		$stored = get_option( Plugin::FORMS_OFF, array() );
+		$stored = is_array( $stored ) ? $stored : array();
+		if ( is_array( $input ) && isset( $input['form'] ) ) {
+			return self::forms_off_from( (array) ( $input['on'] ?? array() ), Plugin::active_integrations(), $stored );
+		}
+		$off = is_array( $input ) ? $input : $stored;
+		return array_values( array_intersect( Plugin::integrations(), array_filter( $off, 'is_string' ) ) );
+	}
+
+	/**
+	 * The switched-off slugs after a save: each listed one is off unless ticked; one not listed (its
+	 * plugin is inactive) keeps its stored state; unknown slugs are dropped.
+	 *
+	 * @param array<mixed> $ticked The ticked slugs.
+	 * @param string[]     $listed The slugs the form showed.
+	 * @param array<mixed> $stored The switched-off slugs before this save.
+	 * @return string[]
+	 */
+	public static function forms_off_from( array $ticked, array $listed, array $stored ): array {
+		$ticked = array_map( 'strval', $ticked );
+		$kept   = array_diff( array_filter( $stored, 'is_string' ), $listed );
+		$off    = array_diff( $listed, $ticked );
+		return array_values( array_intersect( Plugin::integrations(), array_merge( $kept, $off ) ) );
 	}
 
 	/**
@@ -147,6 +194,7 @@ final class Settings {
 		echo '<form method="post" action="' . esc_url( admin_url( 'options.php' ) ) . '">';
 		settings_fields( self::OPTION );
 		echo '<table class="form-table" role="presentation"><tbody>';
+		self::render_forms();
 		self::render_list(
 			'allow_emails',
 			__( 'Never check these email addresses', 'performant-spam-protection' ),
@@ -162,6 +210,22 @@ final class Settings {
 		echo '</tbody></table>';
 		submit_button();
 		echo '</form>';
+	}
+
+	/**
+	 * "Protect these forms": one box per integration whose plugin is active, ticked unless switched off.
+	 */
+	private static function render_forms(): void {
+		$off   = Plugin::forms_off();
+		$label = __( 'Protect these forms', 'performant-spam-protection' );
+		echo '<tr><th scope="row">' . esc_html( $label ) . '</th><td><fieldset aria-describedby="perfspam-forms-help"><legend class="screen-reader-text">' . esc_html( $label ) . '</legend>';
+		echo '<input type="hidden" name="' . esc_attr( Plugin::FORMS_OFF . '[form]' ) . '" value="1">';
+		foreach ( Plugin::active_integrations() as $slug ) {
+			$id = 'perfspam-form-' . str_replace( '_', '-', $slug );
+			echo '<label for="' . esc_attr( $id ) . '"><input type="checkbox" id="' . esc_attr( $id ) . '" name="' . esc_attr( Plugin::FORMS_OFF . '[on][]' ) . '" value="' . esc_attr( $slug ) . '"' . checked( in_array( $slug, $off, true ), false, false ) . '> ';
+			echo esc_html( (string) apply_filters( 'perfspam_form_name', $slug, $slug ) ) . '</label><br>';
+		}
+		echo '</fieldset><p class="description" id="perfspam-forms-help">' . esc_html__( 'Unticked forms are not checked, and nothing from them is logged.', 'performant-spam-protection' ) . '</p></td></tr>';
 	}
 
 	/**
