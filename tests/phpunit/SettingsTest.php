@@ -79,6 +79,28 @@ class SettingsTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'friend@example.com' ), Settings::get( 'allow_emails' ) );
 	}
 
+	public function test_keep_data_is_unticked_by_default_and_saved_from_the_checkbox() {
+		$this->assertFalse( Settings::get( 'keep_data' ) );
+		$this->assertFalse( Settings::sanitize( array() )['keep_data'], 'An unticked checkbox sends nothing.' );
+
+		$clean = Settings::sanitize( array( 'keep_data' => '1' ) );
+		$this->assertTrue( $clean['keep_data'] );
+		update_option( Settings::OPTION, $clean );
+		$this->assertTrue( Settings::get( 'keep_data' ) );
+
+		$this->assertFalse( Settings::sanitize( array( 'allow_ips' => '' ) )['keep_data'], 'Unticking it saves false.' );
+	}
+
+	public function test_the_form_shows_the_keep_data_checkbox() {
+		update_option( Settings::OPTION, array( 'keep_data' => true ) );
+		ob_start();
+		Settings::render_form();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'name="perfspam_settings[keep_data]"', $html );
+		$this->assertStringContainsString( 'Keep the log and settings when the plugin is deleted', $html );
+		$this->assertMatchesRegularExpression( '/<input[^>]*keep_data[^>]*checked/', $html );
+	}
+
 	public function test_a_user_without_the_capability_cannot_save() {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		$capability = apply_filters( 'option_page_capability_' . Settings::OPTION, 'manage_options' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's own hook, as options.php applies it.

@@ -21,6 +21,7 @@ final class Settings {
 	private const DEFAULTS = array(
 		'allow_emails' => array(),
 		'allow_ips'    => array(),
+		'keep_data'    => false,
 	);
 
 	/**
@@ -92,6 +93,9 @@ final class Settings {
 		/* translators: %s: the lines that are not IP addresses. */
 		self::reject( array_diff( $ips, $clean['allow_ips'] ), __( 'Not saved, not an IP address: %s', 'performant-spam-protection' ), 'perfspam_bad_ip' );
 
+		// An unticked checkbox sends nothing, so its absence means false.
+		$clean['keep_data'] = ! empty( $input['keep_data'] );
+
 		return $clean;
 	}
 
@@ -149,6 +153,7 @@ final class Settings {
 			__( 'Never check these IP addresses', 'performant-spam-protection' ),
 			__( 'One per line, IPv4 or IPv6. Submissions sent from these addresses are never checked.', 'performant-spam-protection' )
 		);
+		self::render_keep_data();
 		echo '</tbody></table>';
 		submit_button();
 		echo '</form>';
@@ -167,5 +172,16 @@ final class Settings {
 		echo '<textarea id="' . esc_attr( $id ) . '" name="' . esc_attr( self::OPTION . '[' . $key . ']' ) . '" rows="5" cols="50" class="large-text code" aria-describedby="' . esc_attr( $id ) . '-help">';
 		echo esc_textarea( implode( "\n", array_map( 'strval', (array) self::get( $key ) ) ) );
 		echo '</textarea><p class="description" id="' . esc_attr( $id ) . '-help">' . esc_html( $help ) . '</p></td></tr>';
+	}
+
+	/**
+	 * The "Keep data" row (SPEC §10): whether uninstall leaves this site's log and settings.
+	 */
+	private static function render_keep_data(): void {
+		$name = self::OPTION . '[keep_data]';
+		echo '<tr><th scope="row">' . esc_html__( 'When the plugin is deleted', 'performant-spam-protection' ) . '</th><td>';
+		echo '<label for="perfspam-keep-data"><input type="checkbox" id="perfspam-keep-data" name="' . esc_attr( $name ) . '" value="1" aria-describedby="perfspam-keep-data-help"' . checked( true === self::get( 'keep_data' ), true, false ) . '> ';
+		echo esc_html__( 'Keep the log and settings when the plugin is deleted', 'performant-spam-protection' ) . '</label>';
+		echo '<p class="description" id="perfspam-keep-data-help">' . esc_html__( 'Unticked, deleting the plugin removes its log of blocked submissions and its settings from this site. Deactivating it never does.', 'performant-spam-protection' ) . '</p></td></tr>';
 	}
 }
