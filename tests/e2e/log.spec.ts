@@ -3,6 +3,7 @@ import { wpCli } from './utils/debug-log';
 
 // The log screen's main flow (SPEC §6 F3): three seeded blocked comments, newest first, with the
 // reason in plain words; search and the Reason filter narrow the list; Delete takes a row out of Held.
+// Not spam (SPEC §6 F4) moves a held comment to Released and the comment appears under Comments.
 
 const TAG = `logspec${ Date.now() }`;
 const SCREEN = '/wp-admin/options-general.php?page=performant-spam-protection';
@@ -55,5 +56,35 @@ test.describe( 'Log screen', () => {
 		await page.goto( `${ SCREEN }&s=${ TAG }` );
 		await expect( rows ).toHaveCount( 2 );
 		await expect( page.getByText( `${ TAG } alpha` ) ).toHaveCount( 0 );
+	} );
+
+	test( 'Not spam delivers a held comment and moves it to Released', async ( { page, requestUtils } ) => {
+		const post = await requestUtils.rest< { id: number } >( {
+			method: 'POST',
+			path: '/wp/v2/posts',
+			data: { title: 'Not spam e2e', content: 'Hi.', status: 'publish', comment_status: 'open' },
+		} );
+		const text = `notspam${ Date.now() }`;
+		const php =
+			'echo \\Performant\\SpamProtection\\Log::insert( array( "form" => "comments", "form_ref" => "' + post.id + '", "reason" => "too_fast",' +
+			` "fields" => array( "author" => "Ada Visitor", "email" => "ada@example.com", "comment" => "${ text }", "post_id" => ${ post.id }, "parent" => 0 ) ) );`;
+		wpCli( `eval '${ php }'` );
+
+		await page.goto( `${ SCREEN }&s=${ encodeURIComponent( text ) }` );
+		const row = page.locator( '#the-list tr' ).filter( { hasText: text } );
+		await row.hover();
+		await row.getByRole( 'link', { name: 'Not spam' } ).click();
+		await expect( page.getByText( 'Delivered.' ) ).toBeVisible();
+
+		await page.goto( `${ SCREEN }&s=${ encodeURIComponent( text ) }` );
+		await expect( page.locator( '#the-list tr' ).filter( { hasText: text } ) ).toHaveCount( 0 );
+		await page.goto( `${ SCREEN }&status=released&s=${ encodeURIComponent( text ) }` );
+		await expect( page.locator( '#the-list tr' ).filter( { hasText: text } ) ).toHaveCount( 1 );
+
+		await page.goto( `/wp-admin/edit-comments.php?p=${ post.id }&comment_status=all` );
+		await expect( page.locator( '#the-comment-list' ) ).toContainText( text );
+		await expect( page.locator( '#the-comment-list' ) ).toContainText( 'Ada Visitor' );
+
+		await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/posts/${ post.id }`, params: { force: true } } );
 	} );
 } );

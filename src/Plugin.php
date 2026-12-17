@@ -35,6 +35,7 @@ final class Plugin {
 		add_action( Prune::HOOK, array( Prune::class, 'run' ) );
 		add_action( 'admin_init', array( Lifecycle::class, 'ensure_prune_scheduled' ) );
 		add_action( 'rest_api_init', array( Rest\TokenRoute::class, 'register' ) );
+		add_action( 'rest_api_init', array( Rest\ReleaseRoute::class, 'register' ) );
 		Integrations\Comments::register();
 		Integrations\Registration::register();
 		if ( is_admin() ) {

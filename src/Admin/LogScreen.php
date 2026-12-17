@@ -8,10 +8,11 @@
 namespace Performant\SpamProtection\Admin;
 
 use Performant\SpamProtection\Log;
+use Performant\SpamProtection\Release;
 
 /**
- * One submenu under Settings and nothing elsewhere. Lists held submissions (LogTable), deletes them
- * (single and bulk), and repairs a missing table. Loaded in admin only; adds nothing to other screens.
+ * One submenu under Settings and nothing elsewhere. Lists held submissions (LogTable), delivers them
+ * (Not spam) and deletes them (single and bulk), and repairs a missing table. Loaded in admin only; adds nothing to other screens.
  */
 final class LogScreen {
 
@@ -20,6 +21,9 @@ final class LogScreen {
 	/** The nonce action for Delete: WP_List_Table's bulk nonce, so the row link and the bulk form share it. */
 	public const DELETE_NONCE = 'bulk-submissions';
 	public const REPAIR_NONCE = 'perfspam_repair';
+
+	/** Where a Not spam that failed leaves its message for the next page load, per user. */
+	private const RELEASE_ERROR = 'perfspam_release_error_';
 
 	/**
 	 * Why Repair failed, for this request's render.
@@ -81,7 +85,7 @@ final class LogScreen {
 	}
 
 	/**
-	 * Run Delete or Repair when asked for, after the capability and nonce checks.
+	 * Run Not spam, Delete or Repair when asked for, after the capability and nonce checks.
 	 *
 	 * @return string|null Where to go next, or null to show the screen.
 	 */
@@ -104,12 +108,46 @@ final class LogScreen {
 				self::url()
 			);
 		}
+		if ( 'release' === $action ) {
+			check_admin_referer( self::DELETE_NONCE );
+			return self::release( isset( $_REQUEST['ids'] ) ? array_map( 'intval', (array) wp_unslash( $_REQUEST['ids'] ) ) : array() );
+		}
 		// phpcs:enable
 		if ( 'perfspam_repair' === $action ) {
 			check_admin_referer( self::REPAIR_NONCE );
 			return self::repair();
 		}
 		return null;
+	}
+
+	/**
+	 * Not spam: deliver each row. A failure's message is kept for the notice; the row stays held.
+	 *
+	 * @param int[] $ids Row IDs.
+	 * @return string Back to the Held view.
+	 */
+	private static function release( array $ids ): string {
+		$released = 0;
+		$errors   = array();
+		foreach ( $ids as $id ) {
+			$result = Release::release( $id );
+			if ( true === $result ) {
+				++$released;
+			} else {
+				$errors[] = $result->get_error_message();
+			}
+		}
+		if ( $errors ) {
+			set_transient( self::RELEASE_ERROR . get_current_user_id(), implode( ' ', array_unique( $errors ) ), MINUTE_IN_SECONDS );
+		}
+		return add_query_arg(
+			array(
+				'status'         => 'held',
+				'released'       => $released,
+				'release_failed' => $errors ? 1 : null,
+			),
+			self::url()
+		);
 	}
 
 	/**
@@ -160,17 +198,39 @@ final class LogScreen {
 	}
 
 	/**
-	 * "N submissions deleted.", after a Delete.
+	 * "N submissions deleted.", "Delivered." or why a Not spam failed, after the action.
 	 */
 	private static function render_notice(): void {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a count to show, nothing changes.
-		if ( ! isset( $_GET['deleted'] ) ) {
-			return;
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- counts to show, nothing changes.
+		if ( isset( $_GET['deleted'] ) ) {
+			$count = absint( $_GET['deleted'] );
+			/* translators: %s: number of submissions. */
+			self::notice( sprintf( _n( '%s submission deleted.', '%s submissions deleted.', $count, 'performant-spam-protection' ), number_format_i18n( $count ) ) );
 		}
-		$count = absint( $_GET['deleted'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		/* translators: %s: number of submissions. */
-		$text = sprintf( _n( '%s submission deleted.', '%s submissions deleted.', $count, 'performant-spam-protection' ), number_format_i18n( $count ) );
-		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( $text ) . '</p></div>';
+		$released = isset( $_GET['released'] ) ? absint( $_GET['released'] ) : 0;
+		if ( 1 === $released ) {
+			self::notice( __( 'Delivered.', 'performant-spam-protection' ) );
+		} elseif ( $released > 1 ) {
+			/* translators: %s: number of submissions. */
+			self::notice( sprintf( _n( '%s submission delivered.', '%s submissions delivered.', $released, 'performant-spam-protection' ), number_format_i18n( $released ) ) );
+		}
+		if ( isset( $_GET['release_failed'] ) ) {
+			$key   = self::RELEASE_ERROR . get_current_user_id();
+			$error = (string) get_transient( $key );
+			delete_transient( $key );
+			self::notice( '' !== $error ? $error : __( 'It could not be delivered.', 'performant-spam-protection' ), 'error' );
+		}
+		// phpcs:enable
+	}
+
+	/**
+	 * One notice.
+	 *
+	 * @param string $text Plain text.
+	 * @param string $type success or error.
+	 */
+	private static function notice( string $text, string $type = 'success' ): void {
+		echo '<div class="notice notice-' . esc_attr( $type ) . ' is-dismissible"><p>' . esc_html( $text ) . '</p></div>';
 	}
 
 	/**
