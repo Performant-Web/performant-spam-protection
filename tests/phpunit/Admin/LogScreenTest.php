@@ -281,6 +281,27 @@ class LogScreenTest extends WP_UnitTestCase {
 		$this->assertLessThan( strpos( $html, 'older message' ), strpos( $html, 'newer message' ) );
 	}
 
+	public function test_a_bbpress_row_shows_its_content_under_the_sender() {
+		$this->login( 'administrator' );
+		Log::insert(
+			array(
+				'form'     => 'bbpress_reply',
+				'form_ref' => '7',
+				'reason'   => 'honeypot',
+				'fields'   => array(
+					'content'  => 'Cheap pills here',
+					'topic_id' => 7,
+					'reply_to' => 0,
+					'user_id'  => 0,
+					'name'     => 'Anon',
+					'email'    => 'anon@example.com',
+					'website'  => '',
+				),
+			)
+		);
+		$this->assertStringContainsString( '<strong>Anon · anon@example.com</strong><p>Cheap pills here</p>', $this->render() );
+	}
+
 	public function test_each_form_is_named_by_its_integration_and_an_unknown_one_shows_its_slug() {
 		$this->login( 'administrator' );
 		Log::insert(
