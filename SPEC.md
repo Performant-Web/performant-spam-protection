@@ -91,7 +91,7 @@ Against **WP Armour Honeypot Anti Spam** (400,000+, 5.0★), free:
 ## 10. Privacy, security, install
 - **Outside connections: none.**
 - The log holds what people typed, which is personal data: kept 30 days or 1,000 rows by default (Decision 2), exported and erased by email address through WordPress's privacy tools (CORE C13), and IP storage can be switched off or shortened.
-- Capability `manage_options` for the screen and actions (filterable); nonces on every action; the token route is rate-limited per address.
+- Capability `manage_options` for the screen and actions (filterable); nonces on every action; the token route is rate-limited per address: 60 requests per address in 10 minutes, then `429` with `Retry-After`. The count is kept in the object cache (group `perfspam`, the address hashed) only when `wp_using_ext_object_cache()` is true. Without a persistent object cache there is no limit, and no database write to count one (SPEC §8 forbids it on a token request). Decided in issue #13.
 - Deactivate: forms work unprotected; data kept. Uninstall drops the table and options unless "Keep data" is ticked.
 - Uninstall removes, from each site (every site of a network), the log table and every `perfspam_` option, transient and cron event, and on a network every `perfspam_` network option. "Keep data" is a checkbox on the Settings tab, unticked by default (provisional, DECISIONS row 111); on a network each site decides for itself.
 
