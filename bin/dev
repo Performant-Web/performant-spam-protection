@@ -266,14 +266,20 @@ install_site() {
 	fi
 	# Off leaves any that are already active as they are, as WOOCOMMERCE=off does.
 	if [ "$FORM_PLUGINS" = on ]; then
-		local slug
+		local slug out install_log=""
 		for slug in $FORM_PLUGIN_SLUGS; do
-			wpcli plugin install "$slug" --activate "${network[@]}" >/dev/null || die "couldn't install $slug (it needs downloads.wordpress.org)"
+			out="$(wpcli plugin install "$slug" --activate "${network[@]}" 2>&1)" || die "couldn't install $slug (it needs downloads.wordpress.org)"
+			install_log+="$slug: $out"$'\n'
 		done
 		# An install that reports success without leaving the plugin active must stop the stack
 		# here, not pass as "form plugins on" (issue #46: fluentform was missing from CI's stack).
+		# The install output and the plugin list show which of the two happened.
 		for slug in $FORM_PLUGIN_SLUGS; do
-			wpcli plugin is-active "$slug" "${network[@]}" >/dev/null 2>&1 || die "$slug isn't active after install (FORM_PLUGINS=on)"
+			if ! wpcli plugin is-active "$slug" "${network[@]}" >/dev/null 2>&1; then
+				printf '%s' "$install_log" >&2
+				wpcli plugin list --fields=name,status,version >&2 || true
+				die "$slug isn't active after install (FORM_PLUGINS=on)"
+			fi
 		done
 	fi
 	if wpcli plugin is-installed action-scheduler >/dev/null 2>&1; then
