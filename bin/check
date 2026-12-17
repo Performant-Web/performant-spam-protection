@@ -289,9 +289,7 @@ check_budget() {
 	step budget budget.log 'set -e
 		w() { runuser -u www-data -- wp "$@"; }
 		net=""; [ "$(w eval "echo is_multisite() ? 1 : 0;")" = 1 ] && net=--network
-		# Without WP-Cron: whether a load spawns cron (and writes its lock) depends on whether
-		# the last cron run has ended, which with WooCommerce varies from load to load (#37).
-		queries() { w profile stage --exec="define( \"DISABLE_WP_CRON\", true );" --fields=stage,query_count --format=csv | awk -F, "NR > 1 { s += \$2 } END { print s + 0 }"; }
+		queries() { w profile stage --fields=stage,query_count --format=csv | awk -F, "NR > 1 { s += \$2 } END { print s + 0 }"; }
 		lower() { a=$(queries); b=$(queries); [ "$a" -le "$b" ] && echo "$a" || echo "$b"; }
 		trap "w plugin activate performant-spam-protection $net --quiet" EXIT
 		queries >/dev/null
@@ -299,7 +297,9 @@ check_budget() {
 		w plugin deactivate performant-spam-protection $net --quiet
 		queries >/dev/null
 		off=$(lower)
-		echo "front-end queries: active $on, inactive $off"
+		hq() { w profile hook --all --spotlight --fields=callback,query_count --format=csv 2>/dev/null | awk -F, "\$2 > 0" | sort; }
+		w plugin activate performant-spam-protection $net --quiet; hon=$(hq | tr "\n" "|"); w plugin deactivate performant-spam-protection $net --quiet; hoff=$(hq | tr "\n" "|")
+		echo "front-end queries: active $on, inactive $off; DIAG on=[$hon] off=[$hoff]"
 		[ "$on" -le "$off" ]'
 	line="$(grep -m1 '^front-end queries:' "$LOGS/budget.log" || tail -n1 "$LOGS/budget.log")"
 	if [ "$STATUS" = 0 ]; then
