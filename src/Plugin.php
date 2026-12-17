@@ -48,6 +48,9 @@ final class Plugin {
 		if ( function_exists( 'wpforms' ) ) {
 			Integrations\WPForms::register();
 		}
+		if ( defined( 'FLUENTFORM' ) ) {
+			Integrations\FluentForms::register();
+		}
 		if ( is_admin() ) {
 			Admin\LogScreen::register();
 		}

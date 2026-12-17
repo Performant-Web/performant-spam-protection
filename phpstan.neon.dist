@@ -11,5 +11,6 @@ parameters:
 	scanFiles:
 		- tests/phpstan-stubs/contact-form-7.php
 		- tests/phpstan-stubs/wpforms.php
+		- tests/phpstan-stubs/fluentforms.php
 	bootstrapFiles:
 		- tests/phpstan-bootstrap.php
