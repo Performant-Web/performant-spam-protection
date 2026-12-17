@@ -352,4 +352,30 @@ class LogTest extends WP_UnitTestCase {
 		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', Log::table() ) );
 		$this->assertNull( Log::blocked_counts( time() ) );
 	}
+
+	public function test_for_email_escapes_like_wildcards_and_leaves_out_deleted_rows() {
+		$exact   = $this->add( array( 'fields' => array( 'email' => 'a_b%c@example.com' ) ) );
+		$deleted = $this->add( array( 'fields' => array( 'email' => 'a_b%c@example.com' ) ) );
+		$this->add( array( 'fields' => array( 'email' => 'axbyc@example.com' ) ) );
+		$this->add( array( 'fields' => array( 'email' => 'a_bzzc@example.com' ) ) );
+		Log::delete( array( $deleted ) );
+
+		$rows = Log::for_email( 'A_B%C@example.com', 1, 50 );
+
+		$this->assertSame( array( $exact ), array_column( $rows, 'id' ) );
+		$this->assertSame( array( 'email' => 'a_b%c@example.com' ), $rows[0]['fields'] );
+	}
+
+	public function test_for_email_pages_oldest_first_and_is_empty_without_the_table() {
+		global $wpdb;
+		$ids = array();
+		for ( $i = 0; $i < 3; $i++ ) {
+			$ids[] = $this->add( array( 'fields' => array( 'email' => 'jane@example.com' ) ) );
+		}
+		$this->assertSame( array_slice( $ids, 0, 2 ), array_column( Log::for_email( 'jane@example.com', 1, 2 ), 'id' ) );
+		$this->assertSame( array( $ids[2] ), array_column( Log::for_email( 'jane@example.com', 2, 2 ), 'id' ) );
+
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', Log::table() ) );
+		$this->assertSame( array(), Log::for_email( 'jane@example.com', 1, 50 ) );
+	}
 }

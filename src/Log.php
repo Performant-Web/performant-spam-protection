@@ -207,6 +207,33 @@ final class Log {
 	}
 
 	/**
+	 * Rows not deleted whose stored fields contain an email address, oldest first: the privacy
+	 * exporter's and eraser's candidates (CORE C13). The caller keeps only exact matches.
+	 *
+	 * @param string $email    Email address.
+	 * @param int    $page     Page, from 1.
+	 * @param int    $per_page Rows per page.
+	 * @return array<int, array<string, mixed>> Decoded rows; empty when the table is missing.
+	 */
+	public static function for_email( string $email, int $page, int $per_page ): array {
+		global $wpdb;
+		$per_page = max( 1, $per_page );
+		$rows     = self::quietly(
+			static fn() => $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT * FROM %i WHERE status <> 'deleted' AND LOWER( fields ) LIKE %s ORDER BY id ASC LIMIT %d OFFSET %d",
+					self::table(),
+					'%' . $wpdb->esc_like( mb_strtolower( $email, 'UTF-8' ) ) . '%',
+					$per_page,
+					( max( 1, $page ) - 1 ) * $per_page
+				),
+				ARRAY_A
+			)
+		);
+		return array_map( array( self::class, 'decode' ), is_array( $rows ) ? $rows : array() );
+	}
+
+	/**
 	 * Rows per form and status, in one query: the log screen's views, its Form filter and its
 	 * missing-table check.
 	 *
