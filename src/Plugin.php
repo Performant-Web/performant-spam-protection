@@ -51,6 +51,9 @@ final class Plugin {
 		if ( defined( 'FLUENTFORM' ) ) {
 			Integrations\FluentForms::register();
 		}
+		if ( function_exists( 'bbpress' ) ) {
+			Integrations\BbPress::register();
+		}
 		if ( is_admin() ) {
 			Admin\LogScreen::register();
 		}
