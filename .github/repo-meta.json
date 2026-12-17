@@ -1,0 +1,14 @@
+{
+	"_note": "The repo's About box, kept in code (factory#317): the description is the plugin's one-liner, identical in README.md, readme.txt and the website's plugin page (website#111). Applied to the repo settings by hand until the repo-meta workflow exists.",
+	"description": "Stops form and comment spam without captchas or outside services. Every blocked message is kept and can be recovered.",
+	"homepage": "https://performantweb.com/plugins/spam-protection",
+	"topics": [
+		"wordpress",
+		"wordpress-plugin",
+		"anti-spam",
+		"spam-protection",
+		"honeypot",
+		"contact-form",
+		"comments"
+	]
+}
