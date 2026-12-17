@@ -17,10 +17,14 @@ final class Settings {
 
 	public const OPTION = 'perfspam_settings';
 
+	/** What the log may keep of an IP address. */
+	private const IP_STORAGE = array( 'full', 'short', 'none' );
+
 	/** Each key and its default. */
 	private const DEFAULTS = array(
 		'allow_emails'       => array(),
 		'allow_ips'          => array(),
+		'ip_storage'         => 'full',
 		'keep_data'          => false,
 		'deliver_without_js' => false,
 	);
@@ -141,6 +145,8 @@ final class Settings {
 		/* translators: %s: the lines that are not IP addresses. */
 		self::reject( array_diff( $ips, $clean['allow_ips'] ), __( 'Not saved, not an IP address: %s', 'performant-spam-protection' ), 'perfspam_bad_ip' );
 
+		$clean['ip_storage'] = in_array( $input['ip_storage'] ?? null, self::IP_STORAGE, true ) ? $input['ip_storage'] : 'full';
+
 		// An unticked checkbox sends nothing, so its absence means false.
 		$clean['keep_data'] = ! empty( $input['keep_data'] );
 
@@ -205,6 +211,7 @@ final class Settings {
 			__( 'Never check these IP addresses', 'performant-spam-protection' ),
 			__( 'One per line, IPv4 or IPv6. Submissions sent from these addresses are never checked.', 'performant-spam-protection' )
 		);
+		self::render_ip_storage();
 		self::render_keep_data();
 		self::render_deliver_without_js();
 		echo '</tbody></table>';
@@ -263,5 +270,23 @@ final class Settings {
 		echo '<label for="perfspam-keep-data"><input type="checkbox" id="perfspam-keep-data" name="' . esc_attr( $name ) . '" value="1" aria-describedby="perfspam-keep-data-help"' . checked( true === self::get( 'keep_data' ), true, false ) . '> ';
 		echo esc_html__( 'Keep the log and settings when the plugin is deleted', 'performant-spam-protection' ) . '</label>';
 		echo '<p class="description" id="perfspam-keep-data-help">' . esc_html__( 'Unticked, deleting the plugin removes its log of blocked submissions and its settings from this site. Deactivating it never does.', 'performant-spam-protection' ) . '</p></td></tr>';
+	}
+
+	/**
+	 * The "IP addresses in the log" row (SPEC §10): applies to submissions blocked from now on.
+	 */
+	private static function render_ip_storage(): void {
+		$label   = __( 'IP addresses in the log', 'performant-spam-protection' );
+		$choices = array(
+			'full'  => __( 'Keep the full address', 'performant-spam-protection' ),
+			'short' => __( 'Shorten it (the last part removed)', 'performant-spam-protection' ),
+			'none'  => __( 'Don’t keep it', 'performant-spam-protection' ),
+		);
+		$current = self::get( 'ip_storage' );
+		echo '<tr><th scope="row">' . esc_html( $label ) . '</th><td><fieldset aria-describedby="perfspam-ip-storage-help"><legend class="screen-reader-text">' . esc_html( $label ) . '</legend>';
+		foreach ( $choices as $value => $text ) {
+			echo '<label><input type="radio" name="' . esc_attr( self::OPTION . '[ip_storage]' ) . '" value="' . esc_attr( $value ) . '"' . checked( $current, $value, false ) . '> ' . esc_html( $text ) . '</label><br>';
+		}
+		echo '</fieldset><p class="description" id="perfspam-ip-storage-help">' . esc_html__( 'Applies to submissions blocked from now on.', 'performant-spam-protection' ) . '</p></td></tr>';
 	}
 }

@@ -8,6 +8,7 @@
 namespace Performant\SpamProtection\Tests;
 
 use Performant\SpamProtection\Log;
+use Performant\SpamProtection\Settings;
 use WP_UnitTestCase;
 
 /**
@@ -111,8 +112,21 @@ class LogTest extends WP_UnitTestCase {
 		$this->assertTrue( Log::exists() );
 	}
 
+	public function test_the_ip_is_stored_as_the_setting_says() {
+		$ip = static fn( int $id ) => Log::get( $id )['ip'];
+		$this->assertSame( '203.0.113.7', $ip( $this->add( array( 'ip' => '203.0.113.7' ) ) ) );
+		update_option( Settings::OPTION, array( 'ip_storage' => 'short' ) );
+		$short = $this->add( array( 'ip' => '203.0.113.7' ) );
+		$this->assertSame( '203.0.113.0', $ip( $short ) );
+		update_option( Settings::OPTION, array( 'ip_storage' => 'none' ) );
+		$this->assertSame( '', $ip( $this->add( array( 'ip' => '203.0.113.7' ) ) ) );
+		$this->assertSame( '203.0.113.0', $ip( $short ) );
+		delete_option( Settings::OPTION );
+	}
+
 	public function test_insert_writes_one_row_with_one_query() {
 		global $wpdb;
+		Settings::get( 'ip_storage' ); // The allow-list has already loaded the option by the time a row is written.
 		$before = $wpdb->num_queries;
 		$id     = $this->add();
 		$this->assertSame( 1, $wpdb->num_queries - $before );

@@ -103,6 +103,8 @@ final class Log {
 		foreach ( self::WIDTHS as $column => $width ) {
 			$values[ $column ] = self::fit( (string) ( $row[ $column ] ?? '' ), $width );
 		}
+		$values['ip'] = IpStorage::for_log( $values['ip'] );
+
 		$fields = is_array( $row['fields'] ?? null ) ? $row['fields'] : array();
 		$sql    = $wpdb->prepare(
 			'INSERT INTO %i (ts, form, form_ref, reason, fields, ip, ua_short) VALUES (%s, %s, %s, %s, %s, %s, %s)',
