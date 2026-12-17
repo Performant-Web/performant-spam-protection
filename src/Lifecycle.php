@@ -21,6 +21,7 @@ final class Lifecycle {
 	 * @param bool $network_wide Whether the plugin is being activated for the whole network.
 	 */
 	public static function activate( $network_wide = false ): void {
+		self::ensure_prune_scheduled();
 		if ( ! $network_wide || ! is_multisite() ) {
 			Log::install();
 			return;
@@ -37,9 +38,20 @@ final class Lifecycle {
 
 	/**
 	 * Deactivation hook. The table and its version option are kept (SPEC §10): forms go back to
-	 * working unprotected and nothing is lost.
+	 * working unprotected and nothing is lost. Only the prune schedule stops.
 	 */
 	public static function deactivate(): void {
+		wp_clear_scheduled_hook( Prune::HOOK );
+	}
+
+	/**
+	 * Schedule the daily prune if nothing is scheduled. Also run on admin_init, so a schedule lost
+	 * to a cron reset comes back.
+	 */
+	public static function ensure_prune_scheduled(): void {
+		if ( ! wp_next_scheduled( Prune::HOOK ) ) {
+			wp_schedule_event( time(), 'daily', Prune::HOOK );
+		}
 	}
 
 	/**
