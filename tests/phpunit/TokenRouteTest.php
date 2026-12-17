@@ -73,7 +73,7 @@ class TokenRouteTest extends WP_UnitTestCase {
 	}
 
 	public function test_an_unknown_form_is_a_400() {
-		$response = $this->request( 'POST', array( 'form' => 'wpforms:3' ) );
+		$response = $this->request( 'POST', array( 'form' => 'nosuchform:3' ) );
 		$this->assertSame( 400, $response->get_status() );
 		$this->assertSame( 'perfspam_unknown_form', $response->as_error()->get_error_code() );
 	}

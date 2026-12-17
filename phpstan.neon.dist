@@ -10,5 +10,6 @@ parameters:
 		- src
 	scanFiles:
 		- tests/phpstan-stubs/contact-form-7.php
+		- tests/phpstan-stubs/wpforms.php
 	bootstrapFiles:
 		- tests/phpstan-bootstrap.php
