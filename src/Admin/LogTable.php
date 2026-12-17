@@ -24,9 +24,9 @@ require_once ABSPATH . 'wp-admin/includes/class-wp-list-table.php';
  */
 final class LogTable extends \WP_List_Table {
 
-	public const REASONS  = array( 'honeypot', 'too_fast', 'no_token', 'bad_token' );
-	public const VIEWS    = array( 'held', 'released' );
-	private const PREVIEW = 200;
+	public const REASONS = array( 'honeypot', 'too_fast', 'no_token', 'bad_token' );
+	public const VIEWS   = array( 'held', 'released' );
+	public const PREVIEW = 200;
 
 	/**
 	 * Rows per form and status, from Log::summary().
@@ -274,12 +274,10 @@ final class LogTable extends \WP_List_Table {
 	 * @param array<string, mixed> $item Row.
 	 */
 	protected function column_message( $item ): string {
-		$fields = (array) $item['fields'];
-		$who    = array_filter( array_map( 'strval', array_intersect_key( $fields, array_flip( array( 'author', 'email', 'user_login', 'user_email' ) ) ) ) );
-		$text   = (string) ( $fields['comment'] ?? $fields['message'] ?? '' );
-		$html   = '<strong>' . esc_html( implode( ' · ', $who ) ) . '</strong>';
-		$html  .= '<p>' . esc_html( mb_substr( $text, 0, self::PREVIEW ) . ( mb_strlen( $text ) > self::PREVIEW ? '…' : '' ) ) . '</p>';
-		$html  .= '<details><summary>' . esc_html__( 'All fields', 'performant-spam-protection' ) . '</summary><dl>';
+		$fields  = (array) $item['fields'];
+		$preview = LogPreview::of( $fields );
+		$html    = '<strong>' . esc_html( $preview['who'] ) . '</strong><p>' . esc_html( $preview['text'] ) . '</p>';
+		$html   .= '<details><summary>' . esc_html__( 'All fields', 'performant-spam-protection' ) . '</summary><dl>';
 		foreach ( $fields as $name => $value ) {
 			$html .= '<dt>' . esc_html( (string) $name ) . '</dt><dd>' . esc_html( is_scalar( $value ) ? (string) $value : (string) wp_json_encode( $value ) ) . '</dd>';
 		}
