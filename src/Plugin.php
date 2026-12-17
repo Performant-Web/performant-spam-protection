@@ -51,6 +51,9 @@ final class Plugin {
 		if ( defined( 'FLUENTFORM' ) ) {
 			Integrations\FluentForms::register();
 		}
+		if ( class_exists( 'FrmAppHelper' ) ) {
+			Integrations\Formidable::register();
+		}
 		if ( is_admin() ) {
 			Admin\LogScreen::register();
 		}

@@ -12,5 +12,6 @@ parameters:
 		- tests/phpstan-stubs/contact-form-7.php
 		- tests/phpstan-stubs/wpforms.php
 		- tests/phpstan-stubs/fluentforms.php
+		- tests/phpstan-stubs/formidable.php
 	bootstrapFiles:
 		- tests/phpstan-bootstrap.php
