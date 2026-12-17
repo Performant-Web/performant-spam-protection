@@ -289,7 +289,8 @@ check_budget() {
 	step budget budget.log 'set -e
 		w() { runuser -u www-data -- wp "$@"; }
 		net=""; [ "$(w eval "echo is_multisite() ? 1 : 0;")" = 1 ] && net=--network
-		queries() { w profile stage --fields=stage,query_count --format=csv | awk -F, "NR > 1 { s += \$2 } END { print s + 0 }"; }
+		settle() { w transient set jetpack_connection_active_plugins_refresh 1 3600 --quiet >/dev/null 2>&1 || true; }
+		queries() { settle; w profile stage --fields=stage,query_count --format=csv | awk -F, "NR > 1 { s += \$2 } END { print s + 0 }"; }
 		lower() { m=$(queries); for _ in 1 2; do n=$(queries); [ "$n" -lt "$m" ] && m=$n; done; echo "$m"; }
 		trap "w plugin activate performant-spam-protection $net --quiet" EXIT
 		queries >/dev/null; queries >/dev/null
