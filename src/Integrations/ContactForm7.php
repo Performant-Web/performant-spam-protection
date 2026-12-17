@@ -136,12 +136,26 @@ final class ContactForm7 {
 			remove_filter( 'wpcf7_skip_spam_check', '__return_true', PHP_INT_MAX );
 			wp_set_current_user( $user_id );
 			list( $_POST, $_FILES, $_SERVER ) = $saved;
+			self::forget_submission();
 		}
 		if ( 'mail_sent' === ( $result['status'] ?? '' ) ) {
 			return true;
 		}
 		$message = wp_strip_all_tags( (string) ( $result['message'] ?? '' ) );
 		return new WP_Error( 'perfspam_cf7_failed', '' !== $message ? $message : __( 'Contact Form 7 could not send the message.', 'performant-spam-protection' ) );
+	}
+
+	/**
+	 * Clear the submission our delivery made. Contact Form 7 keeps one submission per request, and
+	 * the log screen's bulk Not spam delivers several rows in one request.
+	 */
+	private static function forget_submission(): void {
+		if ( ! property_exists( \WPCF7_Submission::class, 'instance' ) ) {
+			return;
+		}
+		$instance = new \ReflectionProperty( \WPCF7_Submission::class, 'instance' );
+		$instance->setAccessible( true );
+		$instance->setValue( null, null );
 	}
 
 	/**

@@ -163,6 +163,21 @@ class ContactForm7Test extends WP_UnitTestCase {
 		$this->assertSame( 'released', Log::get( $id )['status'] );
 	}
 
+	public function test_bulk_not_spam_delivers_each_row_in_one_request() {
+		$this->cf7_only();
+		$this->submit( $this->fields( array( 'perfspam_token' => '' ) ) );
+		$this->submit( $this->fields( array( 'perfspam_token' => '' ) ) );
+		$this->reset_submission();
+		$_POST = array();
+		$ids   = wp_list_pluck( Log::query()['rows'], 'id' );
+		$this->assertCount( 2, $ids );
+
+		foreach ( $ids as $id ) {
+			$this->assertTrue( Release::release( (int) $id ) );
+			$this->assertSame( 'released', Log::get( (int) $id )['status'] );
+		}
+	}
+
 	public function test_not_spam_after_the_form_is_deleted_returns_the_error_and_the_row_stays_held() {
 		$this->cf7_only();
 		$this->submit( $this->fields( array( 'perfspam_token' => '' ) ) );
