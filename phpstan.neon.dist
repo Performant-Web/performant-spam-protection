@@ -8,5 +8,7 @@ parameters:
 		- performant-spam-protection.php
 		- uninstall.php
 		- src
+	scanFiles:
+		- tests/phpstan-stubs/contact-form-7.php
 	bootstrapFiles:
 		- tests/phpstan-bootstrap.php
