@@ -8,6 +8,7 @@
 namespace Performant\SpamProtection\Tests;
 
 use Performant\SpamProtection\Honeypot;
+use Performant\SpamProtection\Settings;
 use Performant\SpamProtection\Token;
 use Performant\SpamProtection\Verdict;
 use WP_UnitTestCase;
@@ -24,7 +25,15 @@ class VerdictTest extends WP_UnitTestCase {
 		remove_all_filters( 'perfspam_skip_check' );
 		remove_all_filters( 'perfspam_min_seconds' );
 		remove_all_filters( 'perfspam_token_ttl' );
+		delete_option( Settings::OPTION );
 		parent::tear_down();
+	}
+
+	/**
+	 * Turn on the owner's "deliver without JavaScript" switch (SPEC Decision 4).
+	 */
+	private function switch_on(): void {
+		update_option( Settings::OPTION, array( 'deliver_without_js' => true ) );
 	}
 
 	/**
@@ -78,6 +87,39 @@ class VerdictTest extends WP_UnitTestCase {
 		unset( $post['perfspam_token'] );
 		$this->assertSame( 'no_token', $this->reason( $post ) );
 		$this->assertSame( 'no_token', $this->reason( $this->post( array( 'perfspam_token' => '' ) ) ) );
+	}
+
+	public function test_no_token_passes_when_the_switch_is_on_and_the_honeypot_is_empty() {
+		$this->switch_on();
+		$post = $this->post();
+		unset( $post['perfspam_token'] );
+		$this->assertSame(
+			array(
+				'pass'   => true,
+				'reason' => null,
+			),
+			Verdict::judge( self::FORM, $post, self::NOW )
+		);
+		$this->assertSame(
+			array(
+				'pass'   => true,
+				'reason' => null,
+			),
+			Verdict::judge( self::FORM, $this->post( array( 'perfspam_token' => '' ) ), self::NOW )
+		);
+	}
+
+	public function test_a_filled_honeypot_is_still_blocked_with_the_switch_on() {
+		$this->switch_on();
+		$post = $this->post( array( Honeypot::name() => 'x' ) );
+		unset( $post['perfspam_token'] );
+		$this->assertSame( 'honeypot', $this->reason( $post ) );
+	}
+
+	public function test_a_bad_token_is_still_blocked_with_the_switch_on() {
+		$this->switch_on();
+		$this->assertSame( 'bad_token', $this->reason( $this->post( array( 'perfspam_token' => 'nonsense' ) ) ) );
+		$this->assertSame( 'bad_token', $this->reason( $this->post( array( 'perfspam_token' => Token::issue( 'comments', self::NOW - 10 ) ) ) ) );
 	}
 
 	public function test_a_bad_token_is_blocked() {

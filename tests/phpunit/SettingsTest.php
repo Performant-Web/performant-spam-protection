@@ -64,6 +64,12 @@ class SettingsTest extends WP_UnitTestCase {
 		$this->assertSame( 'Not saved, not an IP address: 999.1.1.1', $errors['perfspam_bad_ip'] );
 	}
 
+	public function test_the_deliver_without_js_switch_defaults_off_and_saves_as_a_checkbox() {
+		$this->assertFalse( Settings::get( 'deliver_without_js' ) );
+		$this->assertFalse( Settings::sanitize( array() )['deliver_without_js'] );
+		$this->assertTrue( Settings::sanitize( array( 'deliver_without_js' => '1' ) )['deliver_without_js'] );
+	}
+
 	public function test_get_returns_the_default_until_saved() {
 		$this->assertSame( array(), Settings::get( 'allow_emails' ) );
 		update_option( Settings::OPTION, array( 'allow_ips' => array( '203.0.113.9' ) ) );

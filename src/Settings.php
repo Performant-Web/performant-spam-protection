@@ -19,9 +19,10 @@ final class Settings {
 
 	/** Each key and its default. */
 	private const DEFAULTS = array(
-		'allow_emails' => array(),
-		'allow_ips'    => array(),
-		'keep_data'    => false,
+		'allow_emails'       => array(),
+		'allow_ips'          => array(),
+		'keep_data'          => false,
+		'deliver_without_js' => false,
 	);
 
 	/**
@@ -96,6 +97,9 @@ final class Settings {
 		// An unticked checkbox sends nothing, so its absence means false.
 		$clean['keep_data'] = ! empty( $input['keep_data'] );
 
+		// The same for the switch: unticked, it is absent, so false.
+		$clean['deliver_without_js'] = ! empty( $input['deliver_without_js'] );
+
 		return $clean;
 	}
 
@@ -154,6 +158,7 @@ final class Settings {
 			__( 'One per line, IPv4 or IPv6. Submissions sent from these addresses are never checked.', 'performant-spam-protection' )
 		);
 		self::render_keep_data();
+		self::render_deliver_without_js();
 		echo '</tbody></table>';
 		submit_button();
 		echo '</form>';
@@ -172,6 +177,17 @@ final class Settings {
 		echo '<textarea id="' . esc_attr( $id ) . '" name="' . esc_attr( self::OPTION . '[' . $key . ']' ) . '" rows="5" cols="50" class="large-text code" aria-describedby="' . esc_attr( $id ) . '-help">';
 		echo esc_textarea( implode( "\n", array_map( 'strval', (array) self::get( $key ) ) ) );
 		echo '</textarea><p class="description" id="' . esc_attr( $id ) . '-help">' . esc_html( $help ) . '</p></td></tr>';
+	}
+
+	/**
+	 * The no-JavaScript switch (SPEC Decision 4): off by default, so nothing changes unless the owner turns it on.
+	 */
+	private static function render_deliver_without_js(): void {
+		$name = self::OPTION . '[deliver_without_js]';
+		echo '<tr><th scope="row">' . esc_html__( 'Visitors without JavaScript', 'performant-spam-protection' ) . '</th><td>';
+		echo '<label for="perfspam-deliver-without-js"><input type="checkbox" id="perfspam-deliver-without-js" name="' . esc_attr( $name ) . '" value="1" aria-describedby="perfspam-deliver-without-js-help"' . checked( true === self::get( 'deliver_without_js' ), true, false ) . '> ';
+		echo esc_html__( 'Deliver messages sent without JavaScript when the hidden field is empty', 'performant-spam-protection' ) . '</label>';
+		echo '<p class="description" id="perfspam-deliver-without-js-help">' . esc_html__( 'A message sent with the page’s script turned off has no time to check, so only the hidden field is checked. Unticked, such messages are held in the log, with the reason “No token”.', 'performant-spam-protection' ) . '</p></td></tr>';
 	}
 
 	/**

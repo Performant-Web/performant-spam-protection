@@ -39,7 +39,9 @@ final class Verdict {
 		}
 		$token = $post[ self::TOKEN_FIELD ] ?? '';
 		if ( '' === $token ) {
-			return self::result( 'no_token' );
+			// Without the page's script there is no issue time, so the owner's switch (SPEC Decision 4)
+			// passes it on the honeypot alone; the timing check cannot run.
+			return true === Settings::get( 'deliver_without_js' ) ? self::result( null ) : self::result( 'no_token' );
 		}
 		$check = is_string( $token ) ? Token::check( $token, $form, $now ) : null;
 		if ( null === $check || ! $check['valid'] || null === $check['issued_at'] ) {
