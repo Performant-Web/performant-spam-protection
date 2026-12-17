@@ -58,6 +58,7 @@ final class Plugin {
 		}
 		if ( is_admin() ) {
 			Admin\LogScreen::register();
+			SiteHealth::register();
 		}
 
 		/**
