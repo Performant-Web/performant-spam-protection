@@ -9,6 +9,7 @@ namespace Performant\SpamProtection\Admin;
 
 use Performant\SpamProtection\Log;
 use Performant\SpamProtection\Release;
+use Performant\SpamProtection\Settings;
 
 /**
  * One submenu under Settings and nothing elsewhere. Lists held submissions (LogTable), delivers them
@@ -180,6 +181,12 @@ final class LogScreen {
 	public static function render(): void {
 		self::authorize();
 		echo '<div class="wrap"><h1>' . esc_html__( 'Spam Protection', 'performant-spam-protection' ) . '</h1>';
+		$settings = self::render_tabs();
+		if ( $settings ) {
+			Settings::render_form();
+			echo '</div>';
+			return;
+		}
 		$summary = Log::summary();
 		if ( null === $summary ) {
 			self::render_missing();
@@ -195,6 +202,28 @@ final class LogScreen {
 		$table->search_box( __( 'Search', 'performant-spam-protection' ), 'perfspam-search' );
 		$table->display();
 		echo '</form></div>';
+	}
+
+	/**
+	 * The Log and Settings tabs.
+	 *
+	 * @return bool Whether the Settings tab is open.
+	 */
+	private static function render_tabs(): bool {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- which tab to show, nothing changes.
+		$settings = isset( $_GET['tab'] ) && 'settings' === $_GET['tab'];
+		$tabs     = array(
+			array( __( 'Log', 'performant-spam-protection' ), self::url(), ! $settings ),
+			array( __( 'Settings', 'performant-spam-protection' ), add_query_arg( 'tab', 'settings', self::url() ), $settings ),
+		);
+		echo '<nav class="nav-tab-wrapper" aria-label="' . esc_attr__( 'Spam Protection', 'performant-spam-protection' ) . '">';
+		foreach ( $tabs as $tab ) {
+			$current = $tab[2] ? ' nav-tab-active' : '';
+			$aria    = $tab[2] ? ' aria-current="page"' : '';
+			echo '<a href="' . esc_url( $tab[1] ) . '" class="nav-tab' . esc_attr( $current ) . '"' . $aria . '>' . esc_html( $tab[0] ) . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $aria is a fixed string.
+		}
+		echo '</nav>';
+		return $settings;
 	}
 
 	/**
