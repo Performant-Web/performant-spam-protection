@@ -36,6 +36,8 @@ final class Plugin {
 		add_action( 'admin_init', array( Lifecycle::class, 'ensure_prune_scheduled' ) );
 		add_action( 'rest_api_init', array( Rest\TokenRoute::class, 'register' ) );
 		add_action( 'rest_api_init', array( Rest\ReleaseRoute::class, 'register' ) );
+		AllowList::register();
+		Settings::register();
 		Integrations\Comments::register();
 		Integrations\Registration::register();
 		// Each form plugin's integration is loaded only when that plugin is active (SPEC §6 F1).
