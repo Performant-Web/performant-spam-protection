@@ -37,6 +37,9 @@ final class Plugin {
 		add_action( 'rest_api_init', array( Rest\TokenRoute::class, 'register' ) );
 		Integrations\Comments::register();
 		Integrations\Registration::register();
+		if ( is_admin() ) {
+			Admin\LogScreen::register();
+		}
 
 		/**
 		 * Fires once the plugin has booted.

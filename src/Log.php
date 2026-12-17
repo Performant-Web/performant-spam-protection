@@ -207,6 +207,48 @@ final class Log {
 	}
 
 	/**
+	 * Rows per form and status, in one query: the log screen's views, its Form filter and its
+	 * missing-table check.
+	 *
+	 * @return array<int, array{form: string, status: string, n: int}>|null Null when the table is missing.
+	 */
+	public static function summary(): ?array {
+		global $wpdb;
+		$rows = self::quietly( static fn() => $wpdb->get_results( $wpdb->prepare( 'SELECT form, status, COUNT(*) AS n FROM %i GROUP BY form, status', self::table() ), ARRAY_A ) );
+		if ( ! is_array( $rows ) || '' !== $wpdb->last_error ) {
+			return null;
+		}
+		return array_map(
+			static fn( $row ) => array(
+				'form'   => (string) $row['form'],
+				'status' => (string) $row['status'],
+				'n'      => (int) $row['n'],
+			),
+			$rows
+		);
+	}
+
+	/**
+	 * Delete rows: the message and IP are emptied and the status set to deleted, so the counts stay.
+	 *
+	 * @param int[] $ids Row IDs.
+	 * @return int How many rows were deleted.
+	 */
+	public static function delete( array $ids ): int {
+		global $wpdb;
+		$ids = array_values( array_filter( array_map( 'intval', $ids ) ) );
+		if ( ! $ids ) {
+			return 0;
+		}
+		$in     = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+		$result = self::quietly(
+			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $in is only %d placeholders.
+			static fn() => $wpdb->query( $wpdb->prepare( "UPDATE %i SET status = 'deleted', fields = '{}', ip = '' WHERE status <> 'deleted' AND id IN ({$in})", self::table(), ...$ids ) )
+		);
+		return is_int( $result ) ? $result : 0;
+	}
+
+	/**
 	 * The submitted fields as JSON: no password, each value capped, the whole capped (SPEC §7, §10).
 	 *
 	 * @param array<mixed> $fields Submitted fields, name => value.
