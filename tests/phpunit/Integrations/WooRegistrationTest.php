@@ -133,7 +133,8 @@ class WooRegistrationTest extends WP_UnitTestCase {
 		$this->woocommerce_only();
 		update_option( 'woocommerce_enable_myaccount_registration', 'no' );
 
-		$this->assertSame( '', $this->rendered() );
+		// WooCommerce prints its own privacy text on this hook; none of ours is there.
+		$this->assertStringNotContainsString( 'perfspam', $this->rendered() );
 		$_POST  = array( 'perfspam_token' => '' );
 		$errors = apply_filters( 'woocommerce_process_registration_errors', new WP_Error(), 'bob', 'pass', 'bob@example.com' );
 		$this->assertFalse( $errors->has_errors() );
