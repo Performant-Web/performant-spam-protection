@@ -34,6 +34,7 @@ final class Plugin {
 		add_action( 'wp_initialize_site', array( Lifecycle::class, 'initialize_site' ), 20 );
 		add_action( Prune::HOOK, array( Prune::class, 'run' ) );
 		add_action( 'admin_init', array( Lifecycle::class, 'ensure_prune_scheduled' ) );
+		add_action( 'rest_api_init', array( Rest\TokenRoute::class, 'register' ) );
 
 		/**
 		 * Fires once the plugin has booted.
