@@ -7,13 +7,121 @@
 
 namespace Performant\SpamProtection\Tests;
 
+use Performant\SpamProtection\Integrations\Comments;
+use Performant\SpamProtection\Log;
 use Performant\SpamProtection\Plugin;
+use Performant\SpamProtection\Release;
 use WP_UnitTestCase;
 
 /**
  * Covers the bootstrap file.
  */
 class PluginLoadsTest extends WP_UnitTestCase {
+
+	public function tear_down() {
+		global $wpdb;
+		delete_option( Plugin::FORMS_OFF );
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', Log::table() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		delete_option( Log::DB_VERSION_OPTION );
+		$_POST = array();
+		parent::tear_down();
+	}
+
+	/**
+	 * Register the integrations again from a clean slate, as boot() does on the next request.
+	 */
+	private function boot_integrations(): void {
+		foreach ( array( 'preprocess_comment', 'comment_form', 'pre_comment_on_post', 'perfspam_forms', 'perfspam_form_name' ) as $hook ) {
+			remove_all_filters( $hook );
+		}
+		Plugin::register_integrations();
+	}
+
+	public function test_a_switched_off_form_is_left_alone_but_its_held_rows_still_deliver() {
+		Log::install();
+		$post_id = self::factory()->post->create( array( 'comment_status' => 'open' ) );
+		$held    = Log::insert(
+			array(
+				'form'     => Comments::FORM,
+				'form_ref' => (string) $post_id,
+				'reason'   => 'no_token',
+				'fields'   => array(
+					'author'  => 'Held',
+					'email'   => 'held@example.com',
+					'url'     => '',
+					'comment' => 'Held before the switch was turned off',
+					'post_id' => $post_id,
+					'parent'  => 0,
+				),
+				'ip'       => '203.0.113.7',
+				'ua_short' => 'Agent',
+			)
+		);
+
+		update_option( Plugin::FORMS_OFF, array( Comments::FORM ) );
+		$this->boot_integrations();
+
+		$this->assertFalse( has_filter( 'preprocess_comment', array( Comments::class, 'judge' ) ) );
+		$this->go_to( get_permalink( $post_id ) );
+		ob_start();
+		comment_form( array(), $post_id );
+		$this->assertStringNotContainsString( 'perfspam_token', (string) ob_get_clean() );
+
+		wp_set_current_user( 0 );
+		$robot = array(
+			'comment_post_ID' => $post_id,
+			'author'          => 'Robot',
+			'email'           => 'robot@example.com',
+			'comment'         => 'No token at all',
+		);
+		$_POST = $robot;
+		$this->assertInstanceOf( \WP_Comment::class, wp_handle_comment_submission( $robot ) );
+		$this->assertSame( 1, $this->log_rows(), 'Only the row held earlier: nothing new is logged.' );
+		$this->assertSame( 'Comments', apply_filters( 'perfspam_form_name', Comments::FORM, Comments::FORM ) );
+
+		$this->assertTrue( Release::release( $held ) );
+		$comments = get_comments(
+			array(
+				'post_id' => $post_id,
+				'status'  => 'all',
+			)
+		);
+		$this->assertCount( 2, $comments );
+	}
+
+	public function test_without_the_option_every_active_integration_is_registered() {
+		$this->boot_integrations();
+		$this->assertSame( 1, has_filter( 'preprocess_comment', array( Comments::class, 'judge' ) ) );
+		$forms = (array) apply_filters( 'perfspam_forms', array() );
+		$this->assertContains( 'comments', $forms );
+		$this->assertContains( 'registration', $forms );
+		foreach ( array( 'woo_registration', 'cf7', 'wpforms', 'fluentforms' ) as $slug ) {
+			$this->assertSame( Plugin::is_active( $slug ), in_array( $slug, $forms, true ), $slug );
+		}
+		$this->assertSame( Plugin::is_active( 'bbpress' ), in_array( 'bbp_topic', $forms, true ) );
+	}
+
+	public function test_reading_the_switches_runs_no_query() {
+		global $wpdb;
+		update_option( Plugin::FORMS_OFF, array( 'cf7' ) );
+		$before = $wpdb->num_queries;
+		$this->assertSame( array( 'cf7' ), Plugin::forms_off() );
+		$this->assertSame( $before, $wpdb->num_queries, 'Saved: read from the autoloaded options.' );
+
+		delete_option( Plugin::FORMS_OFF );
+		wp_cache_delete( 'notoptions', 'options' );
+		$before = $wpdb->num_queries;
+		$this->assertSame( array(), Plugin::forms_off() );
+		$this->assertSame( $before, $wpdb->num_queries, 'Absent: no lookup for a missing option.' );
+	}
+
+	/**
+	 * Rows in the log.
+	 */
+	private function log_rows(): int {
+		global $wpdb;
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', Log::table() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	}
 
 	public function test_constants_are_defined() {
 		$this->assertTrue( defined( 'PERFSPAM_VERSION' ) );

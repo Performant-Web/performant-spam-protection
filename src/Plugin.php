@@ -12,6 +12,29 @@ namespace Performant\SpamProtection;
  */
 final class Plugin {
 
+	/** The integrations switched off on the Settings tab: a list of slugs, autoloaded (SPEC §6 F1). */
+	public const FORMS_OFF = 'perfspam_forms_off';
+
+	/**
+	 * Each integration by its switch's slug: its class, and the forms it delivers on Not spam with
+	 * the method that does it. A switched-off integration still delivers what it held (SPEC F4).
+	 */
+	private const INTEGRATIONS = array(
+		'comments'         => array( Integrations\Comments::class, array( Integrations\Comments::FORM => 'deliver' ) ),
+		'registration'     => array( Integrations\Registration::class, array() ),
+		'woo_registration' => array( Integrations\WooRegistration::class, array() ),
+		'cf7'              => array( Integrations\ContactForm7::class, array( Integrations\ContactForm7::FORM => 'deliver' ) ),
+		'wpforms'          => array( Integrations\WPForms::class, array( Integrations\WPForms::FORM => 'deliver' ) ),
+		'fluentforms'      => array( Integrations\FluentForms::class, array( Integrations\FluentForms::FORM => 'deliver' ) ),
+		'bbpress'          => array(
+			Integrations\BbPress::class,
+			array(
+				Integrations\BbPress::TOPIC => 'deliver_topic',
+				Integrations\BbPress::REPLY => 'deliver_reply',
+			),
+		),
+	);
+
 	/**
 	 * Whether boot() has run.
 	 *
@@ -41,24 +64,7 @@ final class Plugin {
 		add_action( 'admin_init', array( Privacy::class, 'add_policy_text' ) );
 		AllowList::register();
 		Settings::register();
-		Integrations\Comments::register();
-		Integrations\Registration::register();
-		// Each form plugin's integration is loaded only when that plugin is active (SPEC §6 F1).
-		if ( class_exists( 'WooCommerce', false ) ) {
-			Integrations\WooRegistration::register();
-		}
-		if ( defined( 'WPCF7_VERSION' ) ) {
-			Integrations\ContactForm7::register();
-		}
-		if ( function_exists( 'wpforms' ) ) {
-			Integrations\WPForms::register();
-		}
-		if ( defined( 'FLUENTFORM' ) ) {
-			Integrations\FluentForms::register();
-		}
-		if ( function_exists( 'bbpress' ) ) {
-			Integrations\BbPress::register();
-		}
+		self::register_integrations();
 		if ( is_admin() ) {
 			Admin\LogScreen::register();
 			SiteHealth::register();
@@ -72,5 +78,80 @@ final class Plugin {
 		 * Fires once the plugin has booted.
 		 */
 		do_action( 'perfspam_loaded' );
+	}
+
+	/**
+	 * Register each integration whose plugin is active. One switched off on the Settings tab gets
+	 * only its name and its delivery: no field, no script, no check and nothing logged.
+	 */
+	public static function register_integrations(): void {
+		$off = self::forms_off();
+		foreach ( self::active_integrations() as $slug ) {
+			list( $class, $deliveries ) = self::INTEGRATIONS[ $slug ];
+			if ( ! in_array( $slug, $off, true ) ) {
+				$class::register();
+				continue;
+			}
+			add_filter( 'perfspam_form_name', array( $class, 'name_form' ), 10, 2 );
+			foreach ( $deliveries as $form => $method ) {
+				$deliver = array( $class, $method );
+				if ( is_callable( $deliver ) ) {
+					Release::register( $form, $deliver );
+				}
+			}
+		}
+	}
+
+	/**
+	 * The slugs of every integration we have, active or not.
+	 *
+	 * @return string[]
+	 */
+	public static function integrations(): array {
+		return array_keys( self::INTEGRATIONS );
+	}
+
+	/**
+	 * The slugs of the integrations whose plugin is active.
+	 *
+	 * @return string[]
+	 */
+	public static function active_integrations(): array {
+		return array_values( array_filter( self::integrations(), array( self::class, 'is_active' ) ) );
+	}
+
+	/**
+	 * Whether an integration's plugin is active, so it is loaded (SPEC §6 F1). Comments and
+	 * WordPress registration always are.
+	 *
+	 * @param string $slug An integration slug.
+	 */
+	public static function is_active( string $slug ): bool {
+		switch ( $slug ) {
+			case 'woo_registration':
+				return class_exists( 'WooCommerce', false );
+			case 'cf7':
+				return defined( 'WPCF7_VERSION' );
+			case 'wpforms':
+				return function_exists( 'wpforms' );
+			case 'fluentforms':
+				return defined( 'FLUENTFORM' );
+			case 'bbpress':
+				return function_exists( 'bbpress' );
+			default:
+				return isset( self::INTEGRATIONS[ $slug ] );
+		}
+	}
+
+	/**
+	 * The switched-off slugs. Read from the autoloaded options, not get_option(): while the option
+	 * is absent, get_option() would query for it on every request (SPEC §8, +0 queries).
+	 *
+	 * @return string[]
+	 */
+	public static function forms_off(): array {
+		$all = wp_load_alloptions();
+		$off = isset( $all[ self::FORMS_OFF ] ) ? maybe_unserialize( $all[ self::FORMS_OFF ] ) : array();
+		return is_array( $off ) ? array_values( array_filter( $off, 'is_string' ) ) : array();
 	}
 }
