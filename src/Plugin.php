@@ -38,6 +38,10 @@ final class Plugin {
 		add_action( 'rest_api_init', array( Rest\ReleaseRoute::class, 'register' ) );
 		Integrations\Comments::register();
 		Integrations\Registration::register();
+		// Each form plugin's integration is loaded only when that plugin is active (SPEC §6 F1).
+		if ( class_exists( 'WooCommerce', false ) ) {
+			Integrations\WooRegistration::register();
+		}
 		if ( is_admin() ) {
 			Admin\LogScreen::register();
 		}

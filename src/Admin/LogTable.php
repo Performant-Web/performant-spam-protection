@@ -9,6 +9,7 @@ namespace Performant\SpamProtection\Admin;
 
 use Performant\SpamProtection\Integrations\Comments;
 use Performant\SpamProtection\Integrations\Registration;
+use Performant\SpamProtection\Integrations\WooRegistration;
 use Performant\SpamProtection\Log;
 use Performant\SpamProtection\Verdict;
 
@@ -318,6 +319,8 @@ final class LogTable extends \WP_List_Table {
 				return __( 'Comments', 'performant-spam-protection' );
 			case Registration::FORM:
 				return __( 'Registration', 'performant-spam-protection' );
+			case WooRegistration::FORM:
+				return __( 'WooCommerce registration', 'performant-spam-protection' );
 		}
 		return $form;
 	}
