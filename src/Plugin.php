@@ -28,6 +28,11 @@ final class Plugin {
 		}
 		self::$booted = true;
 
+		// The schema check reads an option, so it runs on the Plugins screen only: never on the
+		// front end, and not on other admin screens, which SPEC §8 holds to +0 queries.
+		add_action( 'load-plugins.php', array( Log::class, 'maybe_install' ) );
+		add_action( 'wp_initialize_site', array( Lifecycle::class, 'initialize_site' ), 20 );
+
 		/**
 		 * Fires once the plugin has booted.
 		 */
