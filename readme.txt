@@ -17,3 +17,4 @@ Performant Spam Protection is in development and not yet released.
 
 = 0.1.0 =
 * In development.
+* The blocked-submissions log table: created on activation (on every site of a network), kept on deactivation.
