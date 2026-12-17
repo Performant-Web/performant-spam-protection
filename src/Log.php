@@ -281,7 +281,7 @@ final class Log {
 	 * @param callable $query The query.
 	 * @return mixed What the query returned.
 	 */
-	private static function quietly( callable $query ) {
+	public static function quietly( callable $query ) {
 		global $wpdb;
 		$suppressed = $wpdb->suppress_errors( true );
 		try {

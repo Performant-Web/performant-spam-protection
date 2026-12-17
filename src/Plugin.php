@@ -32,6 +32,8 @@ final class Plugin {
 		// front end, and not on other admin screens, which SPEC §8 holds to +0 queries.
 		add_action( 'load-plugins.php', array( Log::class, 'maybe_install' ) );
 		add_action( 'wp_initialize_site', array( Lifecycle::class, 'initialize_site' ), 20 );
+		add_action( Prune::HOOK, array( Prune::class, 'run' ) );
+		add_action( 'admin_init', array( Lifecycle::class, 'ensure_prune_scheduled' ) );
 
 		/**
 		 * Fires once the plugin has booted.
