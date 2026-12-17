@@ -8,8 +8,6 @@
 namespace Performant\SpamProtection\Admin;
 
 use Performant\SpamProtection\Integrations\Comments;
-use Performant\SpamProtection\Integrations\Registration;
-use Performant\SpamProtection\Integrations\WooRegistration;
 use Performant\SpamProtection\Log;
 use Performant\SpamProtection\Verdict;
 
@@ -20,9 +18,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 require_once ABSPATH . 'wp-admin/includes/class-wp-list-table.php';
 
 /**
- * Lists held or released rows, newest first, 20 a page, with search, the Form and Reason filters,
- * Not spam (on held rows) and Delete. Three queries: the summary (views, forms, missing table), the rows and their count,
- * plus one to prime the posts that comments were sent on.
+ * Held or released rows, newest first, 20 a page, with search, the Form and Reason filters, Not spam
+ * and Delete. The listing runs at most three queries: the rows, their count, and one to prime the
+ * comment posts. The summary is read by LogScreen.
  */
 final class LogTable extends \WP_List_Table {
 
@@ -65,17 +63,13 @@ final class LogTable extends \WP_List_Table {
 		return ( ! $allowed || in_array( $value, $allowed, true ) ) ? $value : '';
 	}
 
-	/**
-	 * The current view: held or released.
-	 */
+	/** The current view: held or released. */
 	public static function status(): string {
 		$status = self::param( 'status', self::VIEWS );
 		return '' === $status ? 'held' : $status;
 	}
 
-	/**
-	 * Read the page of rows.
-	 */
+	/** Read the page of rows. */
 	public function prepare_items(): void {
 		$this->_column_headers = array( $this->get_columns(), array(), array() );
 		$result                = Log::query(
@@ -147,7 +141,7 @@ final class LogTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Bulk Not spam (Held view only) and Delete.
+	 * Not spam (Held only) and Delete.
 	 *
 	 * @return array<string, string>
 	 */
@@ -162,17 +156,12 @@ final class LogTable extends \WP_List_Table {
 	 * @return string[]
 	 */
 	private function forms(): array {
-		$forms = array();
-		foreach ( $this->summary as $row ) {
-			if ( 'deleted' !== $row['status'] ) {
-				$forms[] = $row['form'];
-			}
-		}
-		return array_values( array_unique( $forms ) );
+		$live = array_filter( $this->summary, static fn( $row ) => 'deleted' !== $row['status'] );
+		return array_values( array_unique( array_column( $live, 'form' ) ) );
 	}
 
 	/**
-	 * The Form and Reason filters, beside the bulk actions.
+	 * The Form and Reason filters, beside the bulk actions (top only).
 	 *
 	 * @param string $which top or bottom.
 	 */
@@ -181,16 +170,10 @@ final class LogTable extends \WP_List_Table {
 			return;
 		}
 		echo '<div class="alignleft actions">';
-		$forms = array();
-		foreach ( $this->forms() as $form ) {
-			$forms[ $form ] = self::form_name( $form );
-		}
-		$reasons = array();
-		foreach ( self::REASONS as $reason ) {
-			$reasons[ $reason ] = Verdict::label( $reason );
-		}
-		$this->dropdown( 'form', __( 'All forms', 'performant-spam-protection' ), $forms );
-		$this->dropdown( 'reason', __( 'All reasons', 'performant-spam-protection' ), $reasons );
+		$forms   = $this->forms();
+		$reasons = self::REASONS;
+		$this->dropdown( 'form', __( 'All forms', 'performant-spam-protection' ), array_combine( $forms, array_map( array( self::class, 'form_name' ), $forms ) ) );
+		$this->dropdown( 'reason', __( 'All reasons', 'performant-spam-protection' ), array_combine( $reasons, array_map( array( Verdict::class, 'label' ), $reasons ) ) );
 		submit_button( __( 'Filter', 'performant-spam-protection' ), '', 'filter_action', false );
 		echo '</div>';
 	}
@@ -203,21 +186,17 @@ final class LogTable extends \WP_List_Table {
 	 * @param array<string, string> $options value => label.
 	 */
 	private function dropdown( string $name, string $all, array $options ): void {
-		$current = self::param( $name, array_keys( $options ) );
 		printf( '<label class="screen-reader-text" for="perfspam-filter-%1$s">%2$s</label><select name="%1$s" id="perfspam-filter-%1$s">', esc_attr( $name ), esc_html( $all ) );
 		printf( '<option value="">%s</option>', esc_html( $all ) );
 		foreach ( $options as $value => $label ) {
-			printf( '<option value="%s"%s>%s</option>', esc_attr( $value ), selected( $current, $value, false ), esc_html( $label ) );
+			printf( '<option value="%s"%s>%s</option>', esc_attr( $value ), selected( self::param( $name, array_keys( $options ) ), $value, false ), esc_html( $label ) );
 		}
 		echo '</select>';
 	}
 
-	/**
-	 * What to show when there are no rows.
-	 */
+	/** What to show when there are no rows. */
 	public function no_items(): void {
-		$filtered = '' !== self::param( 's' ) || '' !== self::param( 'form' ) || '' !== self::param( 'reason' );
-		if ( ! $filtered ) {
+		if ( '' === self::param( 's' ) . self::param( 'form' ) . self::param( 'reason' ) ) {
 			esc_html_e( 'Nothing blocked yet.', 'performant-spam-protection' );
 			return;
 		}
@@ -240,13 +219,12 @@ final class LogTable extends \WP_List_Table {
 	 * @param array<string, mixed> $item Row.
 	 */
 	protected function column_received( $item ): string {
-		$format  = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
 		$actions = array();
 		if ( 'held' === $item['status'] ) {
 			$actions['release'] = sprintf( '<a href="%s">%s</a>', esc_url( $this->action_url( 'release', (int) $item['id'] ) ), esc_html__( 'Not spam', 'performant-spam-protection' ) );
 		}
 		$actions['delete'] = sprintf( '<a href="%s" class="submitdelete">%s</a>', esc_url( $this->action_url( 'delete', (int) $item['id'] ) ), esc_html__( 'Delete', 'performant-spam-protection' ) );
-		return esc_html( get_date_from_gmt( (string) $item['ts'], $format ) ) . $this->row_actions( $actions );
+		return esc_html( get_date_from_gmt( (string) $item['ts'], get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) ) . $this->row_actions( $actions );
 	}
 
 	/**
@@ -309,19 +287,12 @@ final class LogTable extends \WP_List_Table {
 	}
 
 	/**
-	 * An integration's name.
+	 * An integration's name in the log. Each integration names its own form on perfspam_form_name,
+	 * so the slug is the default when nobody does.
 	 *
 	 * @param string $form Integration slug.
 	 */
 	public static function form_name( string $form ): string {
-		switch ( $form ) {
-			case Comments::FORM:
-				return __( 'Comments', 'performant-spam-protection' );
-			case Registration::FORM:
-				return __( 'Registration', 'performant-spam-protection' );
-			case WooRegistration::FORM:
-				return __( 'WooCommerce registration', 'performant-spam-protection' );
-		}
-		return $form;
+		return (string) apply_filters( 'perfspam_form_name', $form, $form );
 	}
 }
