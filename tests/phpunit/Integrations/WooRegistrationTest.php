@@ -187,6 +187,8 @@ class WooRegistrationTest extends WP_UnitTestCase {
 
 	public function test_the_log_screen_names_the_form() {
 		require_once ABSPATH . 'wp-admin/includes/class-wp-list-table.php';
+		// Plugin::boot() adds this name only when WooCommerce is active; the test stack may not have it.
+		WooRegistration::register();
 
 		$this->assertSame( 'WooCommerce registration', LogTable::form_name( WooRegistration::FORM ) );
 	}

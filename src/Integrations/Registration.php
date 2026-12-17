@@ -49,6 +49,7 @@ final class Registration {
 	 */
 	public static function register(): void {
 		add_filter( 'perfspam_forms', array( self::class, 'add_form' ) );
+		add_filter( 'perfspam_form_name', array( self::class, 'name_form' ), 10, 2 );
 		add_action( 'register_form', array( self::class, 'render' ) );
 		add_action( 'signup_extra_fields', array( self::class, 'render' ) );
 		add_action( 'signup_blogform', array( self::class, 'render_blog_step' ) );
@@ -76,6 +77,16 @@ final class Registration {
 		$slugs   = (array) $slugs;
 		$slugs[] = self::FORM;
 		return $slugs;
+	}
+
+	/**
+	 * The name in the log's Form column and filter.
+	 *
+	 * @param mixed $name The name so far.
+	 * @param mixed $form Integration slug.
+	 */
+	public static function name_form( $name, $form ): string {
+		return self::FORM === $form ? __( 'Registration', 'performant-spam-protection' ) : (string) $name;
 	}
 
 	/**

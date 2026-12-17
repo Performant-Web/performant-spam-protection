@@ -281,6 +281,50 @@ class LogScreenTest extends WP_UnitTestCase {
 		$this->assertLessThan( strpos( $html, 'older message' ), strpos( $html, 'newer message' ) );
 	}
 
+	public function test_each_form_is_named_by_its_integration_and_an_unknown_one_shows_its_slug() {
+		$this->login( 'administrator' );
+		Log::insert(
+			array(
+				'form'     => 'registration',
+				'form_ref' => '',
+				'reason'   => 'honeypot',
+				'fields'   => array( 'user_login' => 'bob' ),
+			)
+		);
+		Log::insert(
+			array(
+				'form'     => 'mystery_form',
+				'form_ref' => '',
+				'reason'   => 'honeypot',
+				'fields'   => array( 'comment' => 'hi' ),
+			)
+		);
+		$html = $this->render();
+		$this->assertStringContainsString( '<option value="registration">Registration</option>', $html );
+		$this->assertStringContainsString( '<option value="mystery_form">mystery_form</option>', $html );
+	}
+
+	public function test_a_filter_on_perfspam_form_name_renames_a_form() {
+		$this->login( 'administrator' );
+		add_filter(
+			'perfspam_form_name',
+			static fn( $name, $form ) => 'acme_contact' === $form ? 'Contact (Acme)' : $name,
+			10,
+			2
+		);
+		Log::insert(
+			array(
+				'form'     => 'acme_contact',
+				'form_ref' => '',
+				'reason'   => 'honeypot',
+				'fields'   => array( 'comment' => 'hi' ),
+			)
+		);
+		$html = $this->render();
+		$this->assertStringContainsString( '<option value="acme_contact">Contact (Acme)</option>', $html );
+		$this->assertStringContainsString( 'Contact (Acme)</td>', $html );
+	}
+
 	public function test_a_missing_table_shows_repair_and_repair_recreates_it() {
 		global $wpdb;
 		$this->login( 'administrator' );

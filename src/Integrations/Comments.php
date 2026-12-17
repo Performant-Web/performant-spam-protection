@@ -36,6 +36,7 @@ final class Comments {
 	 */
 	public static function register(): void {
 		add_filter( 'perfspam_forms', array( self::class, 'add_form' ) );
+		add_filter( 'perfspam_form_name', array( self::class, 'name_form' ), 10, 2 );
 		add_action( 'comment_form', array( self::class, 'render' ) );
 		add_action( 'pre_comment_on_post', array( self::class, 'mark_from_form' ) );
 		// Priority 1: before Akismet and anything else that looks at the comment.
@@ -53,6 +54,16 @@ final class Comments {
 		$slugs   = (array) $slugs;
 		$slugs[] = self::FORM;
 		return $slugs;
+	}
+
+	/**
+	 * The name in the log's Form column and filter.
+	 *
+	 * @param mixed $name The name so far.
+	 * @param mixed $form Integration slug.
+	 */
+	public static function name_form( $name, $form ): string {
+		return self::FORM === $form ? __( 'Comments', 'performant-spam-protection' ) : (string) $name;
 	}
 
 	/**
