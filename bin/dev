@@ -34,7 +34,9 @@ ROOT="${DEV_ROOT:-$TOOLS}"
 ROOT="$(cd "$ROOT" && pwd)"
 cd "$ROOT"
 
-KEYS="DEV_IMAGE_TAG DB_IMAGE WP_PORT WOOCOMMERCE MULTISITE QUERY_MONITOR"
+KEYS="DEV_IMAGE_TAG DB_IMAGE WP_PORT WOOCOMMERCE FORM_PLUGINS MULTISITE QUERY_MONITOR"
+# The form plugins SPEC §9 names as the compatibility stack (FORM_PLUGINS=on).
+FORM_PLUGIN_SLUGS="contact-form-7 wpforms-lite fluentform formidable bbpress"
 STATE="${DEV_STATE:-$ROOT/.dev.state}"
 REPO=Performant-Web/performant-spam-protection
 PLUGIN=/var/www/html/wp-content/plugins/performant-spam-protection
@@ -139,7 +141,7 @@ settings() {
 		[ -n "${!k:-}" ] || die "$k has no value (.dev.env sets every key)"
 	done
 	local s
-	for s in WOOCOMMERCE MULTISITE QUERY_MONITOR; do
+	for s in WOOCOMMERCE FORM_PLUGINS MULTISITE QUERY_MONITOR; do
 		case "${!s}" in on | off) ;; *) die "$s is on or off" ;; esac
 	done
 	# WordPress multisite doesn't accept a port in the site address.
@@ -262,6 +264,13 @@ install_site() {
 	if [ "$WOOCOMMERCE" = on ]; then
 		wpcli plugin install woocommerce --activate "${network[@]}" >/dev/null || die "couldn't install WooCommerce (it needs downloads.wordpress.org)"
 	fi
+	# Off leaves any that are already active as they are, as WOOCOMMERCE=off does.
+	if [ "$FORM_PLUGINS" = on ]; then
+		local slug
+		for slug in $FORM_PLUGIN_SLUGS; do
+			wpcli plugin install "$slug" --activate "${network[@]}" >/dev/null || die "couldn't install $slug (it needs downloads.wordpress.org)"
+		done
+	fi
 	if wpcli plugin is-installed action-scheduler >/dev/null 2>&1; then
 		wpcli plugin activate action-scheduler "${network[@]}" >/dev/null
 	fi
@@ -291,7 +300,7 @@ cmd_up() {
 	settings "$@"
 	command -v docker >/dev/null || die "Docker isn't installed"
 	save_state
-	echo "Starting: cm-dev:$(image_ref), ${DB_IMAGE}, WooCommerce ${WOOCOMMERCE}, multisite ${MULTISITE}, Query Monitor ${QUERY_MONITOR}"
+	echo "Starting: cm-dev:$(image_ref), ${DB_IMAGE}, WooCommerce ${WOOCOMMERCE}, form plugins ${FORM_PLUGINS}, multisite ${MULTISITE}, Query Monitor ${QUERY_MONITOR}"
 	dc up -d --wait --quiet-pull
 	# The image's entrypoint copies WordPress into place as it starts.
 	wait_for 60 "WordPress's files" dc exec -T wp test -f /var/www/html/wp-config.php

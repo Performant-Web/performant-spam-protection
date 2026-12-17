@@ -20,20 +20,31 @@ define( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH', dirname( __DIR__, 2 ) . '/vendor/yoas
 
 require_once $perfspam_tests_dir . '/includes/functions.php';
 
-// WooCommerce, when the site has it (bin/dev up with WOOCOMMERCE=on); its tests skip without it.
-$perfspam_woocommerce = dirname( __DIR__, 3 ) . '/woocommerce/woocommerce.php';
+// WooCommerce and the form plugins of SPEC §9, each when the site has it (bin/dev up with
+// WOOCOMMERCE=on, FORM_PLUGINS=on); each integration's tests skip without its plugin.
+$perfspam_plugins_dir   = dirname( __DIR__, 3 );
+$perfspam_other_plugins = array(
+	'woocommerce/woocommerce.php',
+	'contact-form-7/wp-contact-form-7.php',
+	'wpforms-lite/wpforms.php',
+	'fluentform/fluentform.php',
+	'formidable/formidable.php',
+	'bbpress/bbpress.php',
+);
 
 tests_add_filter(
 	'muplugins_loaded',
-	static function () use ( $perfspam_woocommerce ) {
-		if ( file_exists( $perfspam_woocommerce ) ) {
-			require $perfspam_woocommerce;
+	static function () use ( $perfspam_plugins_dir, $perfspam_other_plugins ) {
+		foreach ( $perfspam_other_plugins as $perfspam_plugin ) {
+			if ( file_exists( $perfspam_plugins_dir . '/' . $perfspam_plugin ) ) {
+				require $perfspam_plugins_dir . '/' . $perfspam_plugin;
+			}
 		}
 		require dirname( __DIR__, 2 ) . '/performant-spam-protection.php';
 	}
 );
 
-// WooCommerce's tables in the test database, as its own test suite creates them.
+// The plugins' tables in the test database, as activation creates them on a real site.
 tests_add_filter(
 	'setup_theme',
 	static function () {
@@ -41,6 +52,16 @@ tests_add_filter(
 			WC_Install::install();
 			// Headers are already sent in a test run: no session cookie at logout.
 			add_filter( 'woocommerce_set_cookie_enabled', '__return_false' );
+		}
+		// WPForms Lite and Fluent Forms create their tables in their activation hooks.
+		foreach ( array( 'wpforms-lite/wpforms.php', 'fluentform/fluentform.php' ) as $perfspam_plugin ) {
+			if ( has_action( 'activate_' . $perfspam_plugin ) ) {
+				do_action( 'activate_' . $perfspam_plugin, false ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's activation hook for that plugin.
+			}
+		}
+		// Formidable creates its tables in its upgrade routine, not on activation.
+		if ( class_exists( 'FrmAppController' ) ) {
+			FrmAppController::install();
 		}
 	}
 );
