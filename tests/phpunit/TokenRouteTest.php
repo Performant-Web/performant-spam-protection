@@ -25,6 +25,9 @@ class TokenRouteTest extends WP_UnitTestCase {
 	}
 
 	public function tear_down() {
+		wp_using_ext_object_cache( false );
+		wp_cache_flush();
+		unset( $_SERVER['REMOTE_ADDR'] );
 		remove_filter( 'perfspam_forms', array( $this, 'register_forms' ) );
 		parent::tear_down();
 	}
@@ -86,6 +89,53 @@ class TokenRouteTest extends WP_UnitTestCase {
 
 	public function test_a_form_of_exactly_140_characters_is_accepted() {
 		$this->assertSame( 200, $this->request( 'POST', array( 'form' => 'cf7:' . str_repeat( '1', 136 ) ) )->get_status() );
+	}
+
+	/**
+	 * Use a persistent object cache (the in-memory one, with the flag set), as a real site with Redis would.
+	 */
+	private function with_object_cache(): void {
+		wp_using_ext_object_cache( true );
+		wp_cache_flush();
+	}
+
+	public function test_the_61st_token_request_from_one_address_in_ten_minutes_is_a_429() {
+		$this->with_object_cache();
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.7';
+		for ( $i = 0; $i < 60; $i++ ) {
+			$this->assertSame( 200, $this->request( 'POST', array( 'form' => 'cf7:12' ) )->get_status(), "request $i" );
+		}
+		$response = $this->request( 'POST', array( 'form' => 'cf7:12' ) );
+		$this->assertSame( 429, $response->get_status() );
+		$this->assertGreaterThan( 0, (int) $response->get_headers()['Retry-After'] );
+		$this->assertLessThanOrEqual( 600, (int) $response->get_headers()['Retry-After'] );
+	}
+
+	public function test_another_address_still_gets_a_token_when_one_is_limited() {
+		$this->with_object_cache();
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.7';
+		for ( $i = 0; $i < 61; $i++ ) {
+			$this->request( 'POST', array( 'form' => 'cf7:12' ) );
+		}
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.8';
+		$this->assertSame( 200, $this->request( 'POST', array( 'form' => 'cf7:12' ) )->get_status() );
+	}
+
+	public function test_without_a_persistent_object_cache_there_is_no_limit() {
+		wp_using_ext_object_cache( false );
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+		for ( $i = 0; $i < 65; $i++ ) {
+			$this->assertSame( 200, $this->request( 'POST', array( 'form' => 'cf7:12' ) )->get_status(), "request $i" );
+		}
+	}
+
+	public function test_the_token_request_writes_no_option_or_transient() {
+		$this->with_object_cache();
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.10';
+		global $wpdb;
+		$queries_before = $wpdb->num_queries;
+		$this->request( 'POST', array( 'form' => 'cf7:12' ) );
+		$this->assertSame( $queries_before, $wpdb->num_queries, 'The token request ran a database query.' );
 	}
 
 	public function test_get_is_not_a_route() {
