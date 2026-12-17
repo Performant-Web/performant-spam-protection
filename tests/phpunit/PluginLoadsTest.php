@@ -36,4 +36,35 @@ class PluginLoadsTest extends WP_UnitTestCase {
 		Plugin::boot();
 		$this->assertSame( 1, did_action( 'perfspam_loaded' ) );
 	}
+
+	/**
+	 * The form plugins of SPEC §9 (bin/dev FORM_PLUGINS=on): each folder present is loaded by the
+	 * bootstrap, so its integration's tests run against the real plugin.
+	 *
+	 * @dataProvider form_plugins
+	 *
+	 * @param string $file   The plugin's main file, relative to the plugins folder.
+	 * @param string $symbol A class or constant the plugin defines when loaded.
+	 */
+	public function test_form_plugin_present_is_loaded( string $file, string $symbol ) {
+		if ( ! file_exists( WP_PLUGIN_DIR . '/' . dirname( $file ) ) ) {
+			$this->markTestSkipped( dirname( $file ) . ' is not installed (bin/dev up FORM_PLUGINS=on).' );
+		}
+		$this->assertTrue( class_exists( $symbol ) || defined( $symbol ), "{$file} is present but {$symbol} isn't defined." );
+	}
+
+	/**
+	 * The form plugins and what each defines.
+	 *
+	 * @return array<string, array{string, string}>
+	 */
+	public static function form_plugins(): array {
+		return array(
+			'Contact Form 7' => array( 'contact-form-7/wp-contact-form-7.php', 'WPCF7_VERSION' ),
+			'WPForms Lite'   => array( 'wpforms-lite/wpforms.php', 'WPFORMS_VERSION' ),
+			'Fluent Forms'   => array( 'fluentform/fluentform.php', 'FLUENTFORM_VERSION' ),
+			'Formidable'     => array( 'formidable/formidable.php', 'FrmAppHelper' ),
+			'bbPress'        => array( 'bbpress/bbpress.php', 'bbPress' ),
+		);
+	}
 }

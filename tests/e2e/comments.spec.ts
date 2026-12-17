@@ -33,9 +33,11 @@ test.describe( 'Comments', () => {
 	} );
 
 	test( 'a visitor who types, waits and sends gets their comment, held for moderation', async ( { browser } ) => {
-		const context = await browser.newContext( LOGGED_OUT );
+		// The 3-second minimum is set to 0 for this visitor (tests/e2e/fixtures/min-seconds.php), so
+		// no sleep; too_fast itself is covered in PHPUnit (TimingTest, VerdictTest).
+		const context = await browser.newContext( { ...LOGGED_OUT, extraHTTPHeaders: { 'X-Perfspam-Min-Seconds': '0' } } );
 		const page = await context.newPage();
-		const text = `Visitor comment ${ Date.now() }`;
+		const text = `Visitor comment ${ postId } ${ test.info().testId }`;
 		await page.goto( postUrl );
 
 		const token = page.waitForResponse( ( response ) => response.url().includes( 'performant-spam/v1/token' ) );
@@ -44,7 +46,6 @@ test.describe( 'Comments', () => {
 		await page.locator( '#comment' ).pressSequentially( text );
 		await page.locator( '#author' ).fill( 'Ada Visitor' );
 		await page.locator( '#email' ).fill( 'ada@example.com' );
-		await page.waitForTimeout( 4000 );
 		await page.locator( '#submit' ).click();
 
 		await expect( page.getByText( 'Your comment is awaiting moderation' ) ).toBeVisible();
@@ -60,7 +61,7 @@ test.describe( 'Comments', () => {
 		expect( honeypot ).toBeTruthy();
 		await context.close();
 
-		const text = `Robot comment ${ Date.now() }`;
+		const text = `Robot comment ${ postId } ${ test.info().testId }`;
 		const robot = await playwrightRequest.newContext( { baseURL: new URL( postUrl ).origin, ...LOGGED_OUT } );
 		const response = await robot.post( '/wp-comments-post.php', {
 			form: {
