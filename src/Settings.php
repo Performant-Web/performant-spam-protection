@@ -1,0 +1,171 @@
+<?php
+/**
+ * The plugin's settings: one option, read only when a submission is judged (SPEC §6 F5, §8).
+ *
+ * @package Performant\SpamProtection
+ */
+
+namespace Performant\SpamProtection;
+
+use Performant\SpamProtection\Admin\LogScreen;
+
+/**
+ * Holds `perfspam_settings` (never autoloaded, so pages keep +0 queries), registers it with the
+ * Settings API for the Settings tab, and cleans what the tab saves.
+ */
+final class Settings {
+
+	public const OPTION = 'perfspam_settings';
+
+	/** Each key and its default. */
+	private const DEFAULTS = array(
+		'allow_emails' => array(),
+		'allow_ips'    => array(),
+	);
+
+	/**
+	 * Hook in, from Plugin::boot().
+	 */
+	public static function register(): void {
+		add_filter( 'wp_default_autoload_value', array( self::class, 'autoload' ), 10, 2 );
+		add_action( 'admin_init', array( self::class, 'register_setting' ) );
+		add_filter( 'option_page_capability_' . self::OPTION, array( LogScreen::class, 'capability' ) );
+	}
+
+	/**
+	 * One setting, with its default.
+	 *
+	 * @param string $key E.g. allow_emails.
+	 * @return mixed
+	 */
+	public static function get( string $key ) {
+		$saved = get_option( self::OPTION, array() );
+		$saved = is_array( $saved ) ? $saved : array();
+		return $saved[ $key ] ?? ( self::DEFAULTS[ $key ] ?? null );
+	}
+
+	/**
+	 * Keep the option out of autoload, whoever adds it first.
+	 *
+	 * @param bool|null $autoload What WordPress would decide.
+	 * @param string    $option   The option's name.
+	 * @return bool|null
+	 */
+	public static function autoload( $autoload, $option ) {
+		return self::OPTION === $option ? false : $autoload;
+	}
+
+	/**
+	 * Register the option with the Settings API, so options.php saves it.
+	 */
+	public static function register_setting(): void {
+		register_setting(
+			self::OPTION,
+			self::OPTION,
+			array(
+				'type'              => 'object',
+				'sanitize_callback' => array( self::class, 'sanitize' ),
+				'default'           => self::DEFAULTS,
+				'show_in_rest'      => false,
+			)
+		);
+	}
+
+	/**
+	 * Clean what the tab sent: one entry per line, no blanks or duplicates, valid ones only.
+	 * Invalid lines are named in a settings error and not saved.
+	 *
+	 * @param mixed $input The submitted value.
+	 * @return array<string, mixed>
+	 */
+	public static function sanitize( $input ): array {
+		$input = is_array( $input ) ? $input : array();
+		$clean = array_merge( self::DEFAULTS, self::stored() );
+
+		$emails                = self::lines( $input['allow_emails'] ?? array(), 'strtolower' );
+		$clean['allow_emails'] = array_values( array_filter( $emails, static fn( $email ) => false !== is_email( $email ) ) );
+		/* translators: %s: the lines that are not email addresses. */
+		self::reject( array_diff( $emails, $clean['allow_emails'] ), __( 'Not saved, not an email address: %s', 'performant-spam-protection' ), 'perfspam_bad_email' );
+
+		$ips                = self::lines( $input['allow_ips'] ?? array(), 'strval' );
+		$clean['allow_ips'] = array_values( array_filter( $ips, static fn( $ip ) => false !== filter_var( $ip, FILTER_VALIDATE_IP ) ) );
+		/* translators: %s: the lines that are not IP addresses. */
+		self::reject( array_diff( $ips, $clean['allow_ips'] ), __( 'Not saved, not an IP address: %s', 'performant-spam-protection' ), 'perfspam_bad_ip' );
+
+		return $clean;
+	}
+
+	/**
+	 * The option as saved, before this save.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function stored(): array {
+		$saved = get_option( self::OPTION, array() );
+		return is_array( $saved ) ? $saved : array();
+	}
+
+	/**
+	 * A textarea's (or a list's) entries: trimmed, normalised, without blanks or duplicates.
+	 *
+	 * @param mixed    $value     A string with one entry per line, or a list.
+	 * @param callable $normalise Applied to each entry.
+	 * @return string[]
+	 */
+	private static function lines( $value, callable $normalise ): array {
+		$lines = is_array( $value ) ? $value : preg_split( '/\R/', is_string( $value ) ? $value : '' );
+		$lines = array_map( static fn( $line ) => $normalise( trim( sanitize_text_field( (string) $line ) ) ), (array) $lines );
+		return array_values( array_unique( array_filter( $lines, static fn( $line ) => '' !== $line ) ) );
+	}
+
+	/**
+	 * Name the lines that weren't saved.
+	 *
+	 * @param string[] $invalid The lines.
+	 * @param string   $message With %s for the lines.
+	 * @param string   $code    The error's code.
+	 */
+	private static function reject( array $invalid, string $message, string $code ): void {
+		if ( ! $invalid ) {
+			return;
+		}
+		add_settings_error( self::OPTION, $code, sprintf( $message, implode( ', ', $invalid ) ) );
+	}
+
+	/**
+	 * The Settings tab's form (Settings → Spam Protection → Settings).
+	 */
+	public static function render_form(): void {
+		echo '<form method="post" action="' . esc_url( admin_url( 'options.php' ) ) . '">';
+		settings_fields( self::OPTION );
+		echo '<table class="form-table" role="presentation"><tbody>';
+		self::render_list(
+			'allow_emails',
+			__( 'Never check these email addresses', 'performant-spam-protection' ),
+			__( 'One per line. A submission that contains one of these addresses in any field is never checked.', 'performant-spam-protection' )
+		);
+		self::render_list(
+			'allow_ips',
+			__( 'Never check these IP addresses', 'performant-spam-protection' ),
+			__( 'One per line, IPv4 or IPv6. Submissions sent from these addresses are never checked.', 'performant-spam-protection' )
+		);
+		echo '</tbody></table>';
+		submit_button();
+		echo '</form>';
+	}
+
+	/**
+	 * One textarea row.
+	 *
+	 * @param string $key   The setting.
+	 * @param string $label Its label.
+	 * @param string $help  One line of help.
+	 */
+	private static function render_list( string $key, string $label, string $help ): void {
+		$id = 'perfspam-' . str_replace( '_', '-', $key );
+		echo '<tr><th scope="row"><label for="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label></th><td>';
+		echo '<textarea id="' . esc_attr( $id ) . '" name="' . esc_attr( self::OPTION . '[' . $key . ']' ) . '" rows="5" cols="50" class="large-text code" aria-describedby="' . esc_attr( $id ) . '-help">';
+		echo esc_textarea( implode( "\n", array_map( 'strval', (array) self::get( $key ) ) ) );
+		echo '</textarea><p class="description" id="' . esc_attr( $id ) . '-help">' . esc_html( $help ) . '</p></td></tr>';
+	}
+}

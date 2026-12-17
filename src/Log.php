@@ -207,6 +207,33 @@ final class Log {
 	}
 
 	/**
+	 * Rows not deleted whose stored fields contain an email address, oldest first: the privacy
+	 * exporter's and eraser's candidates (CORE C13). The caller keeps only exact matches.
+	 *
+	 * @param string $email    Email address.
+	 * @param int    $page     Page, from 1.
+	 * @param int    $per_page Rows per page.
+	 * @return array<int, array<string, mixed>> Decoded rows; empty when the table is missing.
+	 */
+	public static function for_email( string $email, int $page, int $per_page ): array {
+		global $wpdb;
+		$per_page = max( 1, $per_page );
+		$rows     = self::quietly(
+			static fn() => $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT * FROM %i WHERE status <> 'deleted' AND LOWER( fields ) LIKE %s ORDER BY id ASC LIMIT %d OFFSET %d",
+					self::table(),
+					'%' . $wpdb->esc_like( mb_strtolower( $email, 'UTF-8' ) ) . '%',
+					$per_page,
+					( max( 1, $page ) - 1 ) * $per_page
+				),
+				ARRAY_A
+			)
+		);
+		return array_map( array( self::class, 'decode' ), is_array( $rows ) ? $rows : array() );
+	}
+
+	/**
 	 * Rows per form and status, in one query: the log screen's views, its Form filter and its
 	 * missing-table check.
 	 *
@@ -223,6 +250,40 @@ final class Log {
 				'form'   => (string) $row['form'],
 				'status' => (string) $row['status'],
 				'n'      => (int) $row['n'],
+			),
+			$rows
+		);
+	}
+
+	/**
+	 * Blocked in the last 7 and 30 days per form and reason, in one query (F7). Every status counts:
+	 * a row released or deleted later was still blocked.
+	 *
+	 * @param int $now Unix time to count back from.
+	 * @return array<int, array{form: string, reason: string, d7: int, d30: int}>|null Null when the table is missing.
+	 */
+	public static function blocked_counts( int $now ): ?array {
+		global $wpdb;
+		$rows = self::quietly(
+			static fn() => $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT form, reason, SUM( ts >= %s ) AS d7, COUNT(*) AS d30 FROM %i WHERE ts >= %s GROUP BY form, reason',
+					gmdate( 'Y-m-d H:i:s', $now - 7 * DAY_IN_SECONDS ),
+					self::table(),
+					gmdate( 'Y-m-d H:i:s', $now - 30 * DAY_IN_SECONDS )
+				),
+				ARRAY_A
+			)
+		);
+		if ( ! is_array( $rows ) || '' !== $wpdb->last_error ) {
+			return null;
+		}
+		return array_map(
+			static fn( $row ) => array(
+				'form'   => (string) $row['form'],
+				'reason' => (string) $row['reason'],
+				'd7'     => (int) $row['d7'],
+				'd30'    => (int) $row['d30'],
 			),
 			$rows
 		);

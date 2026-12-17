@@ -36,6 +36,11 @@ final class Plugin {
 		add_action( 'admin_init', array( Lifecycle::class, 'ensure_prune_scheduled' ) );
 		add_action( 'rest_api_init', array( Rest\TokenRoute::class, 'register' ) );
 		add_action( 'rest_api_init', array( Rest\ReleaseRoute::class, 'register' ) );
+		add_filter( 'wp_privacy_personal_data_exporters', array( Privacy::class, 'register_exporter' ) );
+		add_filter( 'wp_privacy_personal_data_erasers', array( Privacy::class, 'register_eraser' ) );
+		add_action( 'admin_init', array( Privacy::class, 'add_policy_text' ) );
+		AllowList::register();
+		Settings::register();
 		Integrations\Comments::register();
 		Integrations\Registration::register();
 		// Each form plugin's integration is loaded only when that plugin is active (SPEC §6 F1).
@@ -54,8 +59,16 @@ final class Plugin {
 		if ( class_exists( 'FrmAppHelper' ) ) {
 			Integrations\Formidable::register();
 		}
+		if ( function_exists( 'bbpress' ) ) {
+			Integrations\BbPress::register();
+		}
 		if ( is_admin() ) {
 			Admin\LogScreen::register();
+			SiteHealth::register();
+		}
+		// Only under WP-CLI: web requests never load the command class (SPEC §6 F8).
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			Cli::register();
 		}
 
 		/**

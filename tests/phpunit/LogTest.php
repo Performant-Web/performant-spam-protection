@@ -302,4 +302,80 @@ class LogTest extends WP_UnitTestCase {
 		$this->assertFalse( Log::set_status( $id + 1000, 'held' ), 'A missing row changes nothing.' );
 		$this->assertNull( Log::get( $id + 1000 ) );
 	}
+
+	public function test_blocked_counts_sums_7_and_30_days_by_form_and_reason_in_every_status_in_one_query() {
+		global $wpdb;
+		$now  = time();
+		$rows = array(
+			// form, reason, days old, status.
+			array( 'comments', 'honeypot', 2, 'held' ),
+			array( 'comments', 'honeypot', 10, 'released' ),
+			array( 'comments', 'too_fast', 2, 'deleted' ),
+			array( 'cf7', 'honeypot', 10, 'held' ),
+			array( 'cf7', 'no_token', 2, 'released' ),
+			array( 'cf7', 'no_token', 10, 'deleted' ),
+			array( 'cf7', 'no_token', 40, 'held' ),
+		);
+		foreach ( $rows as $row ) {
+			$id = $this->add(
+				array(
+					'form'   => $row[0],
+					'reason' => $row[1],
+				)
+			);
+			$this->set_ts( $id, gmdate( 'Y-m-d H:i:s', $now - $row[2] * DAY_IN_SECONDS ) );
+			$wpdb->query( $wpdb->prepare( 'UPDATE %i SET status = %s WHERE id = %d', Log::table(), $row[3], $id ) );
+		}
+
+		$before = $wpdb->num_queries;
+		$counts = Log::blocked_counts( $now );
+		$this->assertSame( 1, $wpdb->num_queries - $before );
+
+		$keyed = array();
+		foreach ( $counts as $count ) {
+			$keyed[ $count['form'] . '/' . $count['reason'] ] = array( $count['d7'], $count['d30'] );
+		}
+		ksort( $keyed );
+		$this->assertSame(
+			array(
+				'cf7/honeypot'      => array( 0, 1 ),
+				'cf7/no_token'      => array( 1, 2 ),
+				'comments/honeypot' => array( 1, 2 ),
+				'comments/too_fast' => array( 1, 1 ),
+			),
+			$keyed
+		);
+	}
+
+	public function test_blocked_counts_is_null_when_the_table_is_missing() {
+		global $wpdb;
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', Log::table() ) );
+		$this->assertNull( Log::blocked_counts( time() ) );
+	}
+
+	public function test_for_email_escapes_like_wildcards_and_leaves_out_deleted_rows() {
+		$exact   = $this->add( array( 'fields' => array( 'email' => 'a_b%c@example.com' ) ) );
+		$deleted = $this->add( array( 'fields' => array( 'email' => 'a_b%c@example.com' ) ) );
+		$this->add( array( 'fields' => array( 'email' => 'axbyc@example.com' ) ) );
+		$this->add( array( 'fields' => array( 'email' => 'a_bzzc@example.com' ) ) );
+		Log::delete( array( $deleted ) );
+
+		$rows = Log::for_email( 'A_B%C@example.com', 1, 50 );
+
+		$this->assertSame( array( $exact ), array_column( $rows, 'id' ) );
+		$this->assertSame( array( 'email' => 'a_b%c@example.com' ), $rows[0]['fields'] );
+	}
+
+	public function test_for_email_pages_oldest_first_and_is_empty_without_the_table() {
+		global $wpdb;
+		$ids = array();
+		for ( $i = 0; $i < 3; $i++ ) {
+			$ids[] = $this->add( array( 'fields' => array( 'email' => 'jane@example.com' ) ) );
+		}
+		$this->assertSame( array_slice( $ids, 0, 2 ), array_column( Log::for_email( 'jane@example.com', 1, 2 ), 'id' ) );
+		$this->assertSame( array( $ids[2] ), array_column( Log::for_email( 'jane@example.com', 2, 2 ), 'id' ) );
+
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', Log::table() ) );
+		$this->assertSame( array(), Log::for_email( 'jane@example.com', 1, 50 ) );
+	}
 }
