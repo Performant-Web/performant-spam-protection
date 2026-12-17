@@ -42,6 +42,9 @@ final class Plugin {
 		if ( class_exists( 'WooCommerce', false ) ) {
 			Integrations\WooRegistration::register();
 		}
+		if ( defined( 'WPCF7_VERSION' ) ) {
+			Integrations\ContactForm7::register();
+		}
 		if ( is_admin() ) {
 			Admin\LogScreen::register();
 		}
