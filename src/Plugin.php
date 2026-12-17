@@ -45,6 +45,9 @@ final class Plugin {
 		if ( defined( 'WPCF7_VERSION' ) ) {
 			Integrations\ContactForm7::register();
 		}
+		if ( function_exists( 'wpforms' ) ) {
+			Integrations\WPForms::register();
+		}
 		if ( is_admin() ) {
 			Admin\LogScreen::register();
 		}
