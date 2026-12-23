@@ -49,6 +49,8 @@ services:
       WORDPRESS_DB_PASSWORD: wordpress
       WORDPRESS_DB_NAME: wordpress
       WORDPRESS_DEBUG: "1"
+      # The FORM_PLUGINS setting, for PluginLoadsTest: "on" makes a missing form plugin a failure.
+      PERFSPAM_FORM_PLUGINS: ${FORM_PLUGINS:-}
       WORDPRESS_CONFIG_EXTRA: |
         define( 'WP_DEBUG_LOG', true );
         define( 'WP_DEBUG_DISPLAY', false );
