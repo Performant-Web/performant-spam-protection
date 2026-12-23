@@ -20,8 +20,8 @@ define( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH', dirname( __DIR__, 2 ) . '/vendor/yoas
 
 require_once $perfspam_tests_dir . '/includes/functions.php';
 
-// WooCommerce and the form plugins of SPEC §9, each when the site has it (bin/dev up with
-// WOOCOMMERCE=on, FORM_PLUGINS=on); each integration's tests skip without its plugin.
+// WooCommerce and the form plugins of SPEC §9, each when the site has it (both on by default in
+// .dev.env: WOOCOMMERCE=on, FORM_PLUGINS=on); each integration's tests skip without its plugin.
 $perfspam_plugins_dir   = dirname( __DIR__, 3 );
 $perfspam_other_plugins = array(
 	'woocommerce/woocommerce.php',

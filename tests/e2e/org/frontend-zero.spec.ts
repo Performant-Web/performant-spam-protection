@@ -1,6 +1,6 @@
 import { request as playwrightRequest, type APIRequestContext } from '@playwright/test';
 import { test, expect, type RequestUtils } from '@wordpress/e2e-test-utils-playwright';
-import { perfHarness, perfSamples } from '../utils/debug-log';
+import { perfHarness, perfSamples, wpCli } from '../utils/debug-log';
 
 // Org pain suite, frontend-zero (QUALITY §3 and §5, SPEC §8): five front-end URLs, each
 // requested 50 times with the plugin inactive and 50 times active (in alternating rounds),
@@ -67,6 +67,20 @@ function medians( paths: string[], samples: Samples, runs: number ): Medians {
 }
 
 /**
+ * Switch the plugin on or off, then clear the flag WooCommerce's Jetpack Connection sets whenever
+ * active_plugins changes. While the flag is set it is autoloaded, so reading it costs nothing;
+ * Jetpack clears it on the next POST request, and from then on every request queries for it. Our
+ * activation schedules the daily prune for now, so the active side's first load spawns WP-Cron (a
+ * POST) and loses the flag, while the inactive side keeps it: one query apart, made by the switch,
+ * not by the plugin. Cleared on both sides, as a real site has it after any POST. bin/check's
+ * budget settles the same flag (#48). Nothing sets it again until the next switch.
+ */
+async function switchPlugin( requestUtils: RequestUtils, status: 'active' | 'inactive' ): Promise< void > {
+	await requestUtils.rest( { method: 'PUT', path: `/wp/v2/plugins/${ PLUGIN }`, data: { status } } );
+	wpCli( 'transient delete jetpack_connection_active_plugins_refresh --quiet' );
+}
+
+/**
  * Inactive and active, `runs` requests per path each, alternating in ROUNDS rounds so that the
  * machine's drift over the run falls on both sides alike. Prints the medians as a table.
  */
@@ -74,9 +88,9 @@ async function compare( requestUtils: RequestUtils, client: APIRequestContext, p
 	const off: Samples = {};
 	const on: Samples = {};
 	for ( let round = 0; round < ROUNDS; round++ ) {
-		await requestUtils.rest( { method: 'PUT', path: `/wp/v2/plugins/${ PLUGIN }`, data: { status: 'inactive' } } );
+		await switchPlugin( requestUtils, 'inactive' );
 		await sample( client, paths, runs / ROUNDS, off );
-		await requestUtils.rest( { method: 'PUT', path: `/wp/v2/plugins/${ PLUGIN }`, data: { status: 'active' } } );
+		await switchPlugin( requestUtils, 'active' );
 		await sample( client, paths, runs / ROUNDS, on );
 	}
 	const result = { off: medians( paths, off, runs ), on: medians( paths, on, runs ), samples: { off, on } };

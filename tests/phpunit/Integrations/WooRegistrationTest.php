@@ -1,7 +1,8 @@
 <?php
 /**
  * WooCommerce registration: the My Account form is protected, and a registration that fails a
- * check is logged and refused (SPEC §6 F1). Skips without WooCommerce (bin/dev up WOOCOMMERCE=on).
+ * check is logged and refused (SPEC §6 F1). Needs WooCommerce, on by default in .dev.env; only the
+ * "no hooks without WooCommerce" case runs without it.
  *
  * @package Performant\SpamProtection
  */
@@ -24,6 +25,13 @@ use WP_UnitTestCase;
  */
 class WooRegistrationTest extends WP_UnitTestCase {
 
+	/**
+	 * Whether this test called WooRegistration::register() itself (Plugin::boot() had not).
+	 *
+	 * @var bool
+	 */
+	private bool $registered_here = false;
+
 	public function set_up() {
 		parent::set_up();
 		Log::install();
@@ -39,6 +47,14 @@ class WooRegistrationTest extends WP_UnitTestCase {
 		delete_option( Log::DB_VERSION_OPTION );
 		$_POST = array();
 		unset( $_SERVER['HTTP_USER_AGENT'] );
+		if ( $this->registered_here ) {
+			// Hooks this test added, so none leak into later tests whatever the test case restores.
+			remove_filter( 'perfspam_forms', array( WooRegistration::class, 'add_form' ) );
+			remove_filter( 'perfspam_form_name', array( WooRegistration::class, 'name_form' ), 10 );
+			remove_action( 'woocommerce_register_form', array( WooRegistration::class, 'render' ) );
+			remove_filter( 'woocommerce_process_registration_errors', array( WooRegistration::class, 'judge' ), 1 );
+			$this->registered_here = false;
+		}
 		parent::tear_down();
 	}
 
@@ -93,6 +109,14 @@ class WooRegistrationTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_boot_hooks_the_integration_in_when_woocommerce_is_active() {
+		$this->woocommerce_only();
+
+		$this->assertSame( 1, has_filter( 'woocommerce_process_registration_errors', array( WooRegistration::class, 'judge' ) ) );
+		$this->assertSame( 10, has_action( 'woocommerce_register_form', array( WooRegistration::class, 'render' ) ) );
+		$this->assertContains( 'woo_registration', apply_filters( 'perfspam_forms', array() ) );
+	}
+
 	public function test_the_my_account_form_has_the_honeypot_both_hidden_fields_and_the_marker() {
 		$this->woocommerce_only();
 
@@ -109,7 +133,8 @@ class WooRegistrationTest extends WP_UnitTestCase {
 		$this->woocommerce_only();
 		update_option( 'woocommerce_enable_myaccount_registration', 'no' );
 
-		$this->assertSame( '', $this->rendered() );
+		// WooCommerce prints its own privacy text on this hook; none of ours is there.
+		$this->assertStringNotContainsString( 'perfspam', $this->rendered() );
 		$_POST  = array( 'perfspam_token' => '' );
 		$errors = apply_filters( 'woocommerce_process_registration_errors', new WP_Error(), 'bob', 'pass', 'bob@example.com' );
 		$this->assertFalse( $errors->has_errors() );
@@ -187,8 +212,11 @@ class WooRegistrationTest extends WP_UnitTestCase {
 
 	public function test_the_log_screen_names_the_form() {
 		require_once ABSPATH . 'wp-admin/includes/class-wp-list-table.php';
-		// Plugin::boot() adds this name only when WooCommerce is active; the test stack may not have it.
-		WooRegistration::register();
+		// Plugin::boot() adds this name only when WooCommerce is active; tear_down() removes it otherwise.
+		if ( ! class_exists( 'WooCommerce', false ) ) {
+			WooRegistration::register();
+			$this->registered_here = true;
+		}
 
 		$this->assertSame( 'WooCommerce registration', LogTable::form_name( WooRegistration::FORM ) );
 	}
