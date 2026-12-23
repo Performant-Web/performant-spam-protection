@@ -112,6 +112,8 @@ class FormidableTest extends WP_UnitTestCase {
 		$this->assertSame( 1, count( \FrmFormAction::get_action_for_form( $this->form_id, 'email' ) ), 'The form has its email action.' );
 		global $wpdb;
 		$dbg = 'DBG hook=' . var_export( has_action( 'frm_after_create_entry', 'FrmFormActionsController::trigger_create_actions' ), true ) . ' imp=' . var_export( defined( 'WP_IMPORTING' ), true ) . ' items=' . wp_json_encode( $wpdb->get_results( 'SELECT id,is_draft,form_id,parent_item_id FROM ' . $wpdb->prefix . 'frm_items' ) ) . ' acts=' . wp_json_encode( array_map( static fn( $a ) => array( $a->post_status, $a->post_content['event'] ?? null ), \FrmFormAction::get_action_for_form( $this->form_id, 'email', array( 'post_status' => 'publish' ) ) ) ) . ' spam=' . wp_json_encode( array_map( static fn( $e ) => \FrmSpamEntriesHelper::is_spam( \FrmEntry::getOne( $e->id, true ) ), $wpdb->get_results( 'SELECT id FROM ' . $wpdb->prefix . 'frm_items' ) ) ) . ' skip=' . var_export( apply_filters( 'frm_skip_form_action', false, array() ), true ) . ' ver=' . get_option( 'frm_db_version' );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions
+		@file_put_contents( '/proc/1/fd/2', $dbg . "\n" );
 		$this->assertSame( 1, $triggered, 'Formidable ran the email action. ' . $dbg );
 		$this->assertSame( '', $failed, 'wp_mail did not fail.' );
 		$this->assertStringContainsString( 'Hello from Ada', $this->mail_body() );
