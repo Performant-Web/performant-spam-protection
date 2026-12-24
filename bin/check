@@ -224,6 +224,10 @@ check_phpunit() {
 		first="$(grep -m1 -E '^1\) ' "$LOGS/$log" | cut -c4- || true)"
 		where="$(grep -m1 -E '^tests/[^ ]+:[0-9]+$' "$LOGS/$log" || true)"
 		report FAIL "$name" "${counts:-$(tail -n1 "$LOGS/$log")}; first: ${first:-?} ${where}" "$SECS"
+		# In CI the job log is all an agent can read, so the failures are printed there.
+		if [ -n "${CI:-}" ]; then
+			DETAILS+=("--- $name failures, from ${LOGS#"$ROOT"/}/$log (first 200 lines) ---" "$(awk '/^1\) / { f = 1 } f && n < 200 { print; n++ }' "$LOGS/$log" || true)")
+		fi
 	fi
 }
 
