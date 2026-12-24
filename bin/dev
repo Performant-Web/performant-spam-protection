@@ -37,6 +37,8 @@ cd "$ROOT"
 KEYS="DEV_IMAGE_TAG DB_IMAGE WP_PORT WOOCOMMERCE FORM_PLUGINS MULTISITE QUERY_MONITOR"
 # The form plugins SPEC §9 names as the compatibility stack (FORM_PLUGINS=on).
 FORM_PLUGIN_SLUGS="contact-form-7 wpforms-lite fluentform formidable bbpress"
+# Installed with them but left inactive: tests/e2e/alongside.spec.ts activates them when it needs them.
+ALONGSIDE_PLUGIN_SLUGS="litespeed-cache elementor"
 STATE="${DEV_STATE:-$ROOT/.dev.state}"
 REPO=Performant-Web/performant-spam-protection
 PLUGIN=/var/www/html/wp-content/plugins/performant-spam-protection
@@ -283,6 +285,9 @@ install_site() {
 				out="$(wpcli plugin install "$slug" "${network[@]}" 2>&1; wpcli plugin activate "$slug" "${network[@]}" 2>&1)" || true
 				install_log+="$slug (retry): $out"$'\n'
 			fi
+		done
+		for slug in $ALONGSIDE_PLUGIN_SLUGS; do
+			wpcli plugin is-installed "$slug" "${network[@]}" >/dev/null 2>&1 || wpcli plugin install "$slug" "${network[@]}" >/dev/null 2>&1 || die "couldn't install $slug (it needs downloads.wordpress.org)"
 		done
 		# An install that reports success without leaving the plugin active must stop the stack
 		# here, not pass as "form plugins on" (issue #46: fluentform was missing from CI's stack).
