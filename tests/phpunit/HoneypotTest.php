@@ -57,10 +57,27 @@ class HoneypotTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'name="' . Honeypot::name() . '"', $html );
 	}
 
-	public function test_the_markup_is_byte_identical_at_different_times() {
+	/**
+	 * A nonce in the markup would change with the nonce lifetime, so this fails if one is added,
+	 * without waiting for the clock to move.
+	 */
+	public function test_the_markup_is_byte_identical_when_the_nonce_lifetime_changes() {
 		$first = Honeypot::field();
-		sleep( 1 );
+		add_filter(
+			'nonce_life',
+			static function () {
+				return 1;
+			}
+		);
 		$this->assertSame( $first, Honeypot::field() );
+	}
+
+	/**
+	 * The name is removed first: it is ten hex characters, and six digits in a row can occur by chance.
+	 */
+	public function test_the_markup_holds_no_timestamp() {
+		$markup = str_replace( Honeypot::name(), '', Honeypot::field() );
+		$this->assertDoesNotMatchRegularExpression( '/\d{6,}/', $markup );
 	}
 
 	public function test_a_filled_field_fails() {
