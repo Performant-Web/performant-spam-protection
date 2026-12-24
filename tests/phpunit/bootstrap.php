@@ -30,6 +30,7 @@ $perfspam_other_plugins = array(
 	'fluentform/fluentform.php',
 	'formidable/formidable.php',
 	'bbpress/bbpress.php',
+	'akismet/akismet.php',
 );
 
 tests_add_filter(
