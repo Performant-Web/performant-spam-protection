@@ -284,6 +284,12 @@ install_site() {
 			if ! wpcli plugin is-active "$slug" "${network[@]}" >/dev/null 2>&1; then
 				out="$(wpcli plugin install "$slug" "${network[@]}" 2>&1; wpcli plugin activate "$slug" "${network[@]}" 2>&1)" || true
 				install_log+="$slug (retry): $out"$'\n'
+				# Logged, so a retry that rescues the install shows in CI's output instead of passing silently.
+				if wpcli plugin is-active "$slug" "${network[@]}" >/dev/null 2>&1; then
+					echo "$slug: inactive after install --activate, retried apart (#46); now active." >&2
+				else
+					echo "$slug: inactive after install --activate, retried apart (#46); still inactive." >&2
+				fi
 			fi
 		done
 		for slug in $ALONGSIDE_PLUGIN_SLUGS; do
