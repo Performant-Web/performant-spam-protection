@@ -30,6 +30,13 @@ class AkismetAlongsideTest extends WP_UnitTestCase {
 	private int $checks = 0;
 
 	/**
+	 * Akismet requests of any kind seen.
+	 *
+	 * @var int
+	 */
+	private int $requests = 0;
+
+	/**
 	 * The test post's ID.
 	 *
 	 * @var int
@@ -73,6 +80,7 @@ class AkismetAlongsideTest extends WP_UnitTestCase {
 		if ( ! str_contains( (string) $url, 'akismet.com' ) ) {
 			return $pre;
 		}
+		++$this->requests;
 		if ( str_contains( (string) $url, 'comment-check' ) ) {
 			++$this->checks;
 		}
@@ -122,7 +130,8 @@ class AkismetAlongsideTest extends WP_UnitTestCase {
 
 		$this->assertInstanceOf( WPDieException::class, $result );
 		$this->assertSame( 1, Log::query()['total'] );
-		// Akismet may or may not be asked first (both filter at priority 1, in plugin load order): either way nothing is stored.
+		// We judge before Akismet's own hook (priority 1), so it is never asked about a comment we block.
+		$this->assertSame( 0, $this->requests );
 		$this->assertSame( 0, (int) wp_count_comments( $this->post_id )->spam );
 		$this->assertSame( 0, (int) wp_count_comments( $this->post_id )->total_comments );
 	}
