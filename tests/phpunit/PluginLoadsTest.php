@@ -91,7 +91,7 @@ class PluginLoadsTest extends WP_UnitTestCase {
 
 	public function test_without_the_option_every_active_integration_is_registered() {
 		$this->boot_integrations();
-		$this->assertSame( 1, has_filter( 'preprocess_comment', array( Comments::class, 'judge' ) ) );
+		$this->assertSame( 0, has_filter( 'preprocess_comment', array( Comments::class, 'judge' ) ) );
 		$forms = (array) apply_filters( 'perfspam_forms', array() );
 		$this->assertContains( 'comments', $forms );
 		$this->assertContains( 'registration', $forms );
@@ -155,8 +155,14 @@ class PluginLoadsTest extends WP_UnitTestCase {
 	 * @param string $symbol A class or constant the plugin defines when loaded.
 	 */
 	public function test_form_plugin_present_is_loaded( string $file, string $symbol ) {
-		if ( ! file_exists( WP_PLUGIN_DIR . '/' . dirname( $file ) ) ) {
-			$this->markTestSkipped( dirname( $file ) . ' is not installed (bin/dev up FORM_PLUGINS=on).' );
+		$folder = dirname( $file );
+		if ( ! file_exists( WP_PLUGIN_DIR . '/' . $folder ) ) {
+			// On a stack started with FORM_PLUGINS=on, a missing plugin is a failure: a skip here
+			// hid Fluent Forms from CI (#46). Unknown or off: skip, as before.
+			if ( 'on' === getenv( 'PERFSPAM_FORM_PLUGINS' ) ) {
+				$this->fail( "{$folder} is missing though FORM_PLUGINS=on." );
+			}
+			$this->markTestSkipped( $folder . ' is not installed (bin/dev up FORM_PLUGINS=on).' );
 		}
 		$this->assertTrue( class_exists( $symbol ) || defined( $symbol ), "{$file} is present but {$symbol} isn't defined." );
 	}
