@@ -1,0 +1,18 @@
+includes:
+	- vendor/szepeviktor/phpstan-wordpress/extension.neon
+
+parameters:
+	level: 8
+	phpVersion: 80000
+	paths:
+		- performant-spam-protection.php
+		- uninstall.php
+		- src
+	scanFiles:
+		- tests/phpstan-stubs/contact-form-7.php
+		- tests/phpstan-stubs/wpforms.php
+		- tests/phpstan-stubs/fluentforms.php
+		- tests/phpstan-stubs/bbpress.php
+		- tests/phpstan-stubs/wp-cli.php
+	bootstrapFiles:
+		- tests/phpstan-bootstrap.php
