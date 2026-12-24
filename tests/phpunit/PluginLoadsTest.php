@@ -91,7 +91,7 @@ class PluginLoadsTest extends WP_UnitTestCase {
 
 	public function test_without_the_option_every_active_integration_is_registered() {
 		$this->boot_integrations();
-		$this->assertSame( 1, has_filter( 'preprocess_comment', array( Comments::class, 'judge' ) ) );
+		$this->assertSame( 0, has_filter( 'preprocess_comment', array( Comments::class, 'judge' ) ) );
 		$forms = (array) apply_filters( 'perfspam_forms', array() );
 		$this->assertContains( 'comments', $forms );
 		$this->assertContains( 'registration', $forms );

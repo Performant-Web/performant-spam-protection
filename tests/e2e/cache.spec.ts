@@ -56,6 +56,7 @@ test.describe( 'Cached form page', () => {
 
 		await expect( page.getByText( 'Your comment is awaiting moderation' ) ).toBeVisible();
 		expect( logTotal( text ) ).toBe( 0 );
+		expect( wpCli( `comment list --post_id=${ postId } --status=hold --format=count` ).trim() ).toBe( '1' );
 		await context.close();
 	} );
 } );

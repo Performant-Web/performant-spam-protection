@@ -35,8 +35,8 @@ ROOT="$(cd "$ROOT" && pwd)"
 cd "$ROOT"
 
 KEYS="DEV_IMAGE_TAG DB_IMAGE WP_PORT WOOCOMMERCE FORM_PLUGINS MULTISITE QUERY_MONITOR"
-# The form plugins SPEC §9 names as the compatibility stack (FORM_PLUGINS=on).
-FORM_PLUGIN_SLUGS="contact-form-7 wpforms-lite fluentform formidable bbpress"
+# The form plugins SPEC §9 names as the compatibility stack (FORM_PLUGINS=on). Akismet needs no key: its tests stub the HTTP call.
+FORM_PLUGIN_SLUGS="contact-form-7 wpforms-lite fluentform formidable bbpress akismet"
 # Installed with them but left inactive: tests/e2e/alongside.spec.ts activates them when it needs them.
 ALONGSIDE_PLUGIN_SLUGS="litespeed-cache elementor"
 STATE="${DEV_STATE:-$ROOT/.dev.state}"

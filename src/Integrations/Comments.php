@@ -39,8 +39,8 @@ final class Comments {
 		add_filter( 'perfspam_form_name', array( self::class, 'name_form' ), 10, 2 );
 		add_action( 'comment_form', array( self::class, 'render' ) );
 		add_action( 'pre_comment_on_post', array( self::class, 'mark_from_form' ) );
-		// Priority 1: before Akismet and anything else that looks at the comment.
-		add_filter( 'preprocess_comment', array( self::class, 'judge' ), 1 );
+		// Priority 0: Akismet hooks priority 1 and loads first, so 1 would let it see a comment we block.
+		add_filter( 'preprocess_comment', array( self::class, 'judge' ), 0 );
 		Release::register( self::FORM, array( self::class, 'deliver' ) );
 	}
 
