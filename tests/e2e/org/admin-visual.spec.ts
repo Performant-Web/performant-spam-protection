@@ -2,7 +2,7 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import type { Page } from '@playwright/test';
 import { testsCli } from '../utils/debug-log';
 import { OUR_SCREEN, setPluginStatus } from '../utils/main-flow';
-import { removeLogRow, seedLogRow } from '../utils/seed';
+import { openScreen, removeLogRow, seedLogRow } from '../utils/seed';
 
 // Org pain suite, admin visual (QUALITY §3, #68, adapted from Activity Log's): screenshots of the Log,
 // Settings and Status tabs, left-to-right and right-to-left, with a row in the log. They are attached
@@ -58,7 +58,7 @@ test.describe( 'Org pain suite: admin screens, left-to-right and right-to-left',
 
 	for ( const [ tab, url ] of TABS ) {
 		test( `the ${ tab } tab, left-to-right`, async ( { page } ) => {
-			await page.goto( url );
+			await openScreen( page, url );
 			await expect( page.getByRole( 'heading', { name: 'Spam Protection', level: 1 } ) ).toBeVisible( { timeout: 30_000 } );
 			await expect( page.locator( 'html' ) ).not.toHaveAttribute( 'dir', 'rtl' );
 			await shoot( page, `${ tab }-ltr` );
@@ -66,7 +66,7 @@ test.describe( 'Org pain suite: admin screens, left-to-right and right-to-left',
 
 		test( `the ${ tab } tab, right-to-left`, async ( { page } ) => {
 			rtl( true );
-			await page.goto( url );
+			await openScreen( page, url );
 			await expect( page.getByRole( 'heading', { name: 'Spam Protection', level: 1 } ) ).toBeVisible( { timeout: 30_000 } );
 			await expect( page.locator( 'html' ) ).toHaveAttribute( 'dir', 'rtl' );
 			// The tabs start from the right: the first tab sits right of the last.
