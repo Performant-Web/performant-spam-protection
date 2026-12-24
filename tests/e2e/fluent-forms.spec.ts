@@ -83,6 +83,31 @@ test.describe( 'Fluent Forms', () => {
 		await context.close();
 	} );
 
+	test( 'a visitor whose hidden field is filled sees our message in the form, and no word spam', async ( { browser } ) => {
+		test.skip( ! formId, 'Fluent Forms is not active: run bin/dev up FORM_PLUGINS=on.' );
+		const context = await browser.newContext( { ...LOGGED_OUT, extraHTTPHeaders: { 'X-Perfspam-Min-Seconds': '0' } } );
+		const page = await context.newPage();
+		await page.goto( pageUrl );
+
+		const token = page.waitForResponse( ( response ) => response.url().includes( 'performant-spam/v1/token' ) );
+		await page.locator( 'input[name="full_name"]' ).click();
+		expect( ( await token ).status() ).toBe( 200 );
+		await page.locator( 'input[name="full_name"]' ).fill( 'Ada Visitor' );
+		await page.locator( 'input[name="email"]' ).fill( 'ada@example.com' );
+		await page.locator( 'textarea[name="message"]' ).fill( `Blocked visitor ${ formId } ${ test.info().testId }` );
+		// The honeypot is hidden from a visitor, so it can't be typed into; setting it is what a robot does.
+		await page.locator( 'form.frm-fluent-form .perfspam-field input' ).evaluate( ( el ) => {
+			( el as HTMLInputElement ).value = 'http://spam.example';
+		} );
+		await page.locator( 'form.frm-fluent-form button[type="submit"]' ).click();
+
+		// Fluent Forms shows an unknown error key in its alert box, not in a field's error text.
+		const error = page.getByRole( 'alert' );
+		await expect( error ).toContainText( 'Your message could not be sent. Please try again.' );
+		await expect( error ).not.toContainText( /spam/i );
+		await context.close();
+	} );
+
 	test( 'a robot posting with the hidden field filled is refused, and the log has it', async ( { browser } ) => {
 		test.skip( ! formId, 'Fluent Forms is not active: run bin/dev up FORM_PLUGINS=on.' );
 		const context = await browser.newContext( LOGGED_OUT );
