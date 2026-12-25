@@ -26,6 +26,7 @@ final class Plugin {
 		'cf7'              => array( Integrations\ContactForm7::class, array( Integrations\ContactForm7::FORM => 'deliver' ) ),
 		'wpforms'          => array( Integrations\WPForms::class, array( Integrations\WPForms::FORM => 'deliver' ) ),
 		'fluentforms'      => array( Integrations\FluentForms::class, array( Integrations\FluentForms::FORM => 'deliver' ) ),
+		'formidable'       => array( Integrations\Formidable::class, array( Integrations\Formidable::FORM => 'deliver' ) ),
 		'bbpress'          => array(
 			Integrations\BbPress::class,
 			array(
@@ -136,6 +137,8 @@ final class Plugin {
 				return function_exists( 'wpforms' );
 			case 'fluentforms':
 				return defined( 'FLUENTFORM' );
+			case 'formidable':
+				return class_exists( 'FrmAppHelper' );
 			case 'bbpress':
 				return function_exists( 'bbpress' );
 			default:
