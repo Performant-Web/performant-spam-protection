@@ -58,8 +58,13 @@ test.describe( 'LiteSpeed Cache active', () => {
 			expect( second.headers()[ 'x-litespeed-cache' ] ).toBe( 'hit' );
 		} else {
 			// The dev web server isn't LiteSpeed, so no header: the page must at least not change between fetches.
-			// Asset version stamps (bbPress uses the clock) are the only thing allowed to differ.
-			const stable = ( h: string ) => h.replace( /ver=\d{9,}/g, 'ver=x' ).replace( /\d+ (second|minute|hour)s? ago/g, 'ago' );
+			// Other plugins' own per-request values are the only thing allowed to differ: asset version stamps
+			// (bbPress uses the clock) and Akismet's ak_js field (a random number on every render, Akismet in the dev stack since #95).
+			const stable = ( h: string ) =>
+				h
+					.replace( /ver=\d{9,}/g, 'ver=x' )
+					.replace( /\d+ (second|minute|hour)s? ago/g, 'ago' )
+					.replace( /(name="ak_js" value=")\d+/g, '$1x' );
 			expect( stable( html ) ).toBe( stable( await first.text() ) );
 		}
 		expect( html ).toContain( 'data-perfspam-form="comments"' );
