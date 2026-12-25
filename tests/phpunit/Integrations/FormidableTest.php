@@ -50,19 +50,27 @@ class FormidableTest extends WP_UnitTestCase {
 		$_SERVER['REMOTE_ADDR']     = '203.0.113.7';
 		$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 Test';
 		$this->form_id              = $this->create_form();
-		// Another test in the same process can leave WP_IMPORTING defined, and Formidable then
-		// treats a new entry as an import and skips its email action. Judge by the real event.
-		add_filter(
-			'frm_skip_form_action',
-			static function ( $skip, $args ) {
-				if ( 'email' !== $args['action']->post_excerpt ) {
-					return $skip;
-				}
-				return ! in_array( $args['event'], $args['action']->post_content['event'], true );
-			},
-			10,
-			2
-		);
+		// Formidable's FrmFormActionsController::trigger_create_actions() turns the 'create' event
+		// into 'import' when WP_IMPORTING is defined (classes/controllers/FrmFormActionsController.php,
+		// about line 947), which skips the email action. Formidable's own FrmXMLHelper::import_xml()
+		// and import_xml_now() define that constant, and a constant can't be undefined, so once
+		// anything in this PHPUnit process has run an import, every later test sees it. Only then do
+		// we judge by the real event; in a clean process Formidable decides alone.
+		// Formidable's tables come from the plugin's own load in the test bootstrap, so no
+		// install or database update call is needed here.
+		if ( defined( 'WP_IMPORTING' ) ) {
+			add_filter(
+				'frm_skip_form_action',
+				static function ( $skip, $args ) {
+					if ( 'email' !== $args['action']->post_excerpt ) {
+						return $skip;
+					}
+					return ! in_array( $args['event'], $args['action']->post_content['event'], true );
+				},
+				10,
+				2
+			);
+		}
 	}
 
 	public function tear_down() {
