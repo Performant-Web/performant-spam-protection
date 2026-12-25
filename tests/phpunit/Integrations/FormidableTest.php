@@ -108,27 +108,6 @@ class FormidableTest extends WP_UnitTestCase {
 		$errors = $this->submit( $this->fields() );
 
 		$this->assertSame( array(), $errors );
-		// TEMPORARY diagnosis (#31), removed in the next commit.
-		$diag = 'WP_IMPORTING=' . var_export( defined( 'WP_IMPORTING' ) ? WP_IMPORTING : null, true );
-		foreach ( array( array( 'FrmFormActionsController', 'trigger_actions' ), array( 'FrmFormActionsController', 'trigger_create_actions' ) ) as $m ) {
-			if ( method_exists( $m[0], $m[1] ) ) {
-				$r     = new \ReflectionMethod( $m[0], $m[1] );
-				$lines = file( $r->getFileName() );
-				$diag .= "\n" . implode( '', array_slice( $lines, $r->getStartLine() - 1, min( 110, $r->getEndLine() - $r->getStartLine() + 1 ) ) );
-			}
-		}
-		foreach ( array( 'frm_after_create_entry', 'frm_trigger_email_action', 'frm_after_entry_processed', 'frm_skip_form_action' ) as $h ) {
-			$cb = array();
-			foreach ( ( $GLOBALS['wp_filter'][ $h ]->callbacks ?? array() ) as $prio => $list ) {
-				foreach ( $list as $one ) {
-					$f    = $one['function'];
-					$cb[] = $prio . ':' . ( is_array( $f ) ? ( is_object( $f[0] ) ? get_class( $f[0] ) : $f[0] ) . '::' . $f[1] : ( is_string( $f ) ? $f : 'closure' ) );
-				}
-			}
-			$diag .= "\n" . $h . ' [' . did_action( $h ) . ']: ' . implode( ', ', $cb );
-		}
-		$diag .= "\naction: " . wp_json_encode( \FrmFormAction::get_action_for_form( $this->form_id, 'email' ) );
-		$this->assertSame( 1, $triggered, $diag );
 		$this->assertSame( 1, $this->entries() );
 		$this->assertSame( 1, count( \FrmFormAction::get_action_for_form( $this->form_id, 'email' ) ), 'The form has its email action.' );
 		$this->assertSame( 1, $triggered, 'Formidable ran the email action.' );
