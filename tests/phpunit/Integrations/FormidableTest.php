@@ -50,12 +50,13 @@ class FormidableTest extends WP_UnitTestCase {
 		$_SERVER['REMOTE_ADDR']     = '203.0.113.7';
 		$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 Test';
 		$this->form_id              = $this->create_form();
-		// Formidable's FrmFormActionsController::trigger_create_actions() turns the 'create' event
-		// into 'import' when WP_IMPORTING is defined (classes/controllers/FrmFormActionsController.php,
-		// about line 947), which skips the email action. Formidable's own FrmXMLHelper::import_xml()
-		// and import_xml_now() define that constant, and a constant can't be undefined, so once
-		// anything in this PHPUnit process has run an import, every later test sees it. Only then do
-		// we judge by the real event; in a clean process Formidable decides alone.
+		// Formidable's upgrade (classes/models/FrmMigrate.php, maybe_create_contact_form() and
+		// add_default_template()) imports its default templates with FrmXMLHelper::import_xml(), which
+		// defines WP_IMPORTING. The upgrade runs only when the test database needs it, so the
+		// constant is set in some PHPUnit processes and not in others, and a constant can't be
+		// undefined. Formidable's trigger_create_actions() then turns 'create' into 'import'
+		// (classes/controllers/FrmFormActionsController.php, about line 947), which skips the email
+		// action, so we judge by the real event. Otherwise Formidable decides alone.
 		// Formidable's tables come from the plugin's own load in the test bootstrap, so no
 		// install or database update call is needed here.
 		if ( defined( 'WP_IMPORTING' ) ) {
