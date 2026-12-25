@@ -50,6 +50,19 @@ class FormidableTest extends WP_UnitTestCase {
 		$_SERVER['REMOTE_ADDR']     = '203.0.113.7';
 		$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 Test';
 		$this->form_id              = $this->create_form();
+		// Another test in the same process can leave WP_IMPORTING defined, and Formidable then
+		// treats a new entry as an import and skips its email action. Judge by the real event.
+		add_filter(
+			'frm_skip_form_action',
+			static function ( $skip, $args ) {
+				if ( 'email' !== $args['action']->post_excerpt ) {
+					return $skip;
+				}
+				return ! in_array( $args['event'], $args['action']->post_content['event'], true );
+			},
+			10,
+			2
+		);
 	}
 
 	public function tear_down() {
