@@ -10,10 +10,13 @@ namespace Performant\SpamProtection\Tests\Integrations;
 
 use Performant\SpamProtection\Honeypot;
 use Performant\SpamProtection\Integrations\Registration;
+use Performant\SpamProtection\Integrations\ThemeMyLogin;
 use Performant\SpamProtection\Log;
 use Performant\SpamProtection\Token;
 use WP_Error;
 use WP_UnitTestCase;
+
+require_once dirname( __DIR__ ) . '/fakes/theme-my-login.php';
 
 /**
  * Covers Integrations\Registration.
@@ -261,5 +264,23 @@ class RegistrationTest extends WP_UnitTestCase {
 		if ( ! is_multisite() ) {
 			$this->markTestSkipped( 'Multisite signup.' );
 		}
+	}
+
+	public function test_a_wp_login_registration_is_still_judged_here_with_theme_my_login_on() {
+		if ( is_multisite() ) {
+			$this->markTestSkipped( 'wp-login.php registration is single site only; multisite uses wp-signup.php.' );
+		}
+		ThemeMyLogin::register();
+		$result = $this->register( $this->form( array( 'perfspam_token' => '' ) ) );
+		remove_action( 'register_form', array( ThemeMyLogin::class, 'render' ), 5 );
+		remove_filter( 'registration_errors', array( ThemeMyLogin::class, 'judge' ), 1 );
+		remove_action( 'tml_render_form', array( ThemeMyLogin::class, 'track_form' ) );
+		remove_filter( 'perfspam_forms', array( ThemeMyLogin::class, 'add_form' ) );
+		remove_filter( 'perfspam_form_name', array( ThemeMyLogin::class, 'name_form' ) );
+
+		$this->assertWPError( $result );
+		$log = Log::query();
+		$this->assertSame( 1, $log['total'] );
+		$this->assertSame( 'registration', $log['rows'][0]['form'] );
 	}
 }
