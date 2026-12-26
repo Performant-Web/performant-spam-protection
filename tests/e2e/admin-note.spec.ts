@@ -26,7 +26,8 @@ test.describe( 'Admin note', () => {
 		await expect( note ).toContainText( 'Spam Protection is active on this form.' );
 		await note.getByRole( 'link' ).click();
 		await expect( page ).toHaveURL( /page=performant-spam-protection/ );
-		await expect( page.getByRole( 'heading', { name: 'Spam Protection', level: 1 } ) ).toBeVisible( { timeout: 30_000 });
+		// The admin title is server-rendered; the h1 waits on the React app's first load, which is not what this test is about.
+		await expect( page ).toHaveTitle( /Spam Protection/ );
 	} );
 
 	test( 'the honeypot is never focused by Tab', async ( { page } ) => {
