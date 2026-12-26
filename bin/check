@@ -300,14 +300,23 @@ check_budget() {
 		w() { runuser -u www-data -- wp "$@"; }
 		net=""; [ "$(w eval "echo is_multisite() ? 1 : 0;")" = 1 ] && net=--network
 		settle() { w transient set jetpack_connection_active_plugins_refresh 1 3600 --quiet >/dev/null 2>&1 || true; }
-		queries() { settle; w profile stage --fields=stage,query_count --format=csv | awk -F, "NR > 1 { s += \$2 } END { print s + 0 }"; }
+		# Action Scheduler deletes its migration status when a plugin is deactivated; the next load then schedules it (about 8 queries). Settle it before every load so both sides measure the same work.
+		asched() { w option update action_scheduler_migration_status complete --quiet >/dev/null 2>&1 || true; w cron event run --due-now --quiet >/dev/null 2>&1 || true; }
+		# Remember the starting value (or that it was unset) so the trap can put it back.
+		had=0; old=""
+		if w option get action_scheduler_migration_status >/dev/null 2>&1; then had=1; old=$(w option get action_scheduler_migration_status); fi
+		restore() { if [ "$had" = 1 ]; then w option update action_scheduler_migration_status "$old" --quiet; else w option delete action_scheduler_migration_status --quiet; fi || true; }
+		# Each measured load writes its stage rows to budget.log (stderr); the count goes to stdout.
+		queries() { settle; asched; rows=$(w profile stage --fields=stage,query_count --format=csv); printf "%s\n" "$rows" >&2; printf "%s\n" "$rows" | awk -F, "NR > 1 { s += \$2 } END { print s + 0 }"; }
 		lower() { m=$(queries); for _ in 1 2; do n=$(queries); [ "$n" -lt "$m" ] && m=$n; done; echo "$m"; }
-		trap "w plugin activate performant-spam-protection $net --quiet" EXIT
-		queries >/dev/null; queries >/dev/null
+		trap "restore; w plugin activate performant-spam-protection $net --quiet" EXIT
+		queries >/dev/null 2>&1; queries >/dev/null 2>&1
 		on=$(lower)
+		w profile hook --all --spotlight || true
 		w plugin deactivate performant-spam-protection $net --quiet
-		queries >/dev/null; queries >/dev/null
+		queries >/dev/null 2>&1; queries >/dev/null 2>&1
 		off=$(lower)
+		w profile hook --all --spotlight || true
 		echo "front-end queries: active $on, inactive $off"
 		[ "$on" -le "$off" ]'
 	line="$(grep -m1 '^front-end queries:' "$LOGS/budget.log" || tail -n1 "$LOGS/budget.log")"
