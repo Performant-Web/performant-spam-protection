@@ -91,4 +91,13 @@ class AssetsTest extends WP_UnitTestCase {
 		$this->assertIsString( $source );
 		$this->assertLessThanOrEqual( 2048, strlen( gzencode( $source, 9 ) ) );
 	}
+
+	public function test_protect_for_a_visitor_adds_no_query(): void {
+		global $wpdb;
+		wp_set_current_user( 0 );
+		Assets::protect( 'comments' ); // Warm the honeypot's name.
+		$before = $wpdb->num_queries;
+		Assets::protect( 'comments' );
+		$this->assertSame( $before, $wpdb->num_queries );
+	}
 }
