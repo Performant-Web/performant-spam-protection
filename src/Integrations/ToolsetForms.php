@@ -182,13 +182,12 @@ final class ToolsetForms {
 	 * @return int|WP_Error The new user's ID.
 	 */
 	private static function save_user( int $id, array $values ) {
-		$role    = self::setting( $id, 'form', 'user_role' );
-		$email   = $values['user_email'] ?? '';
-		$login   = $values['user_login'] ?? '';
-		$user    = array(
+		$role  = self::setting( $id, 'form', 'user_role' );
+		$email = $values['user_email'] ?? '';
+		$login = $values['user_login'] ?? '';
+		$user  = array(
 			'user_login'  => '' !== $login ? $login : $email,
 			'user_email'  => $email,
-			'user_pass'   => wp_generate_password( 24 ),
 			'user_url'    => $values['user_url'] ?? '',
 			'first_name'  => $values['first_name'] ?? '',
 			'last_name'   => $values['last_name'] ?? '',
@@ -197,7 +196,11 @@ final class ToolsetForms {
 			'role'        => '' !== $role && get_role( $role ) ? $role : (string) get_option( 'default_role', 'subscriber' ),
 			'meta_input'  => self::custom_fields( $values ),
 		);
-		$user_id = wp_insert_user( $user );
+		// wp_insert_user() unslashes its fields and meta, as wp_create_user() expects; the
+		// password is hashed as given, so it is added after slashing.
+		$user              = wp_slash( $user );
+		$user['user_pass'] = wp_generate_password( 24 );
+		$user_id           = wp_insert_user( $user );
 		if ( ! is_wp_error( $user_id ) ) {
 			wp_new_user_notification( $user_id, null, 'both' );
 		}

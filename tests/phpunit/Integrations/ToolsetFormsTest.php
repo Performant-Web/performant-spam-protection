@@ -232,13 +232,15 @@ class ToolsetFormsTest extends WP_UnitTestCase {
 		$this->assertSame( 0, Log::query()['total'] );
 	}
 
-	public function test_switched_off_nothing_is_checked_or_logged_and_it_still_delivers() {
+	public function test_switched_off_nothing_is_checked_or_logged() {
 		update_option( Plugin::FORMS_OFF, array( 'toolset' ) );
 		add_filter( 'perfspam_form_name', array( ToolsetForms::class, 'name_form' ), 10, 2 );
 		Release::register( ToolsetForms::FORM, array( ToolsetForms::class, 'deliver' ) );
 		$result = $this->submit( $this->post_form, $this->post_fields( $this->post_form, array( 'perfspam_token' => '' ) ) );
 
 		$this->assertSame( array(), $result['errors'] );
+		$this->assertGreaterThan( 0, $result['saved'], 'The submission is delivered: the form saved the post.' );
+		$this->assertSame( 'Hello from Ada', get_post( $result['saved'] )->post_title );
 		$this->assertSame( 0, Log::query()['total'] );
 		$this->assertStringNotContainsString( 'perfspam', do_shortcode( '[cred_form form="' . $this->post_form . '"]' ) );
 	}
@@ -282,6 +284,24 @@ class ToolsetFormsTest extends WP_UnitTestCase {
 		$mailer = tests_retrieve_phpmailer_instance();
 		$this->assertSame( 'ada@example.com', $mailer->get_recipient( 'to', 1 )->address, 'The set-password mail goes to the new user.' );
 		$this->assertSame( 'released', Log::get( $id )['status'] );
+	}
+
+	public function test_not_spam_on_a_user_form_row_keeps_backslashes_and_quotes_byte_for_byte() {
+		ToolsetForms::register();
+		$fields = array(
+			'perfspam_token' => '',
+			'first_name'     => "O'Brien \\ Jr",
+			'wpcf-note'      => 'C:\\path',
+		);
+		$this->submit( $this->user_form, $this->user_fields( $fields ) );
+		$_POST = array();
+		$id    = (int) Log::query()['rows'][0]['id'];
+
+		$this->assertTrue( Release::release( $id ) );
+		$user = get_user_by( 'email', 'ada@example.com' );
+		$this->assertInstanceOf( \WP_User::class, $user );
+		$this->assertSame( "O'Brien \\ Jr", get_user_meta( $user->ID, 'first_name', true ) );
+		$this->assertSame( 'C:\\path', get_user_meta( $user->ID, 'wpcf-note', true ) );
 	}
 
 	public function test_not_spam_after_the_form_is_deleted_returns_the_error_and_the_row_stays_held() {
