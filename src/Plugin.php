@@ -27,6 +27,7 @@ final class Plugin {
 		'wpforms'          => array( Integrations\WPForms::class, array( Integrations\WPForms::FORM => 'deliver' ) ),
 		'fluentforms'      => array( Integrations\FluentForms::class, array( Integrations\FluentForms::FORM => 'deliver' ) ),
 		'formidable'       => array( Integrations\Formidable::class, array( Integrations\Formidable::FORM => 'deliver' ) ),
+		'caldera'          => array( Integrations\CalderaForms::class, array( Integrations\CalderaForms::FORM => 'deliver' ) ),
 		'bbpress'          => array(
 			Integrations\BbPress::class,
 			array(
@@ -139,6 +140,8 @@ final class Plugin {
 				return defined( 'FLUENTFORM' );
 			case 'formidable':
 				return class_exists( 'FrmAppHelper' );
+			case 'caldera':
+				return defined( 'CFCORE_VER' );
 			case 'bbpress':
 				return function_exists( 'bbpress' );
 			default:
