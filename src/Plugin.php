@@ -28,6 +28,7 @@ final class Plugin {
 		'fluentforms'      => array( Integrations\FluentForms::class, array( Integrations\FluentForms::FORM => 'deliver' ) ),
 		'formidable'       => array( Integrations\Formidable::class, array( Integrations\Formidable::FORM => 'deliver' ) ),
 		'caldera'          => array( Integrations\CalderaForms::class, array( Integrations\CalderaForms::FORM => 'deliver' ) ),
+		'toolset'          => array( Integrations\ToolsetForms::class, array( Integrations\ToolsetForms::FORM => 'deliver' ) ),
 		'bbpress'          => array(
 			Integrations\BbPress::class,
 			array(
@@ -142,6 +143,8 @@ final class Plugin {
 				return class_exists( 'FrmAppHelper' );
 			case 'caldera':
 				return defined( 'CFCORE_VER' );
+			case 'toolset':
+				return defined( 'CRED_FE_VERSION' );
 			case 'bbpress':
 				return function_exists( 'bbpress' );
 			default:
