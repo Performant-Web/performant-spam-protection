@@ -7,6 +7,7 @@
 
 namespace Performant\SpamProtection\Tests;
 
+use Performant\SpamProtection\AdminNote;
 use Performant\SpamProtection\Lifecycle;
 use Performant\SpamProtection\Log;
 use Performant\SpamProtection\Prune;
@@ -25,6 +26,7 @@ class LifecycleTest extends WP_UnitTestCase {
 		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', Log::table() ) );
 		delete_option( Log::DB_VERSION_OPTION );
 		delete_option( Settings::OPTION );
+		delete_option( AdminNote::OPTION );
 		delete_option( 'perfspam_later_option' );
 		delete_transient( 'perfspam_later' );
 		wp_clear_scheduled_hook( Prune::HOOK );
@@ -56,6 +58,14 @@ class LifecycleTest extends WP_UnitTestCase {
 		Lifecycle::uninstall();
 
 		$this->assertSame( array(), $this->stored() );
+	}
+
+	public function test_uninstall_removes_the_admin_note_switch() {
+		update_option( AdminNote::OPTION, '0' );
+
+		Lifecycle::uninstall();
+
+		$this->assertFalse( get_option( AdminNote::OPTION, false ) );
 	}
 
 	public function test_uninstall_keeps_everything_when_keep_data_is_ticked() {

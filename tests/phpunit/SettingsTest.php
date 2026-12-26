@@ -7,6 +7,7 @@
 
 namespace Performant\SpamProtection\Tests;
 
+use Performant\SpamProtection\AdminNote;
 use Performant\SpamProtection\Plugin;
 use Performant\SpamProtection\Settings;
 use WP_UnitTestCase;
@@ -26,8 +27,10 @@ class SettingsTest extends WP_UnitTestCase {
 		$wp_settings_errors = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- reset between tests.
 		unregister_setting( Settings::OPTION, Settings::OPTION );
 		unregister_setting( Settings::OPTION, Plugin::FORMS_OFF );
+		unregister_setting( Settings::OPTION, AdminNote::OPTION );
 		delete_option( Settings::OPTION );
 		delete_option( Plugin::FORMS_OFF );
+		delete_option( AdminNote::OPTION );
 		$_POST = array();
 		parent::tear_down();
 	}
@@ -175,5 +178,50 @@ class SettingsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Unticked forms are not checked, and nothing from them is logged.', $html );
 		$this->assertMatchesRegularExpression( '/<input[^>]*value="comments"(?![^>]*checked)[^>]*>\s*Comments/', $html );
 		$this->assertMatchesRegularExpression( '/<input[^>]*value="registration"[^>]*checked[^>]*>\s*Registration/', $html );
+	}
+
+	/**
+	 * The form's HTML, as the Settings tab renders it.
+	 */
+	private function rendered_form(): string {
+		ob_start();
+		Settings::render_form();
+		return (string) ob_get_clean();
+	}
+
+	public function test_the_admin_note_switch_is_ticked_until_it_is_saved_off() {
+		$this->assertMatchesRegularExpression( '/<input type="checkbox"[^>]*name="perfspam_admin_note"[^>]*checked/', $this->rendered_form(), 'Absent means on.' );
+
+		update_option( AdminNote::OPTION, '1' );
+		$this->assertMatchesRegularExpression( '/<input type="checkbox"[^>]*name="perfspam_admin_note"[^>]*checked/', $this->rendered_form() );
+
+		update_option( AdminNote::OPTION, '0' );
+		$html = $this->rendered_form();
+		$this->assertDoesNotMatchRegularExpression( '/<input type="checkbox"[^>]*name="perfspam_admin_note"[^>]*checked/', $html );
+		$this->assertStringContainsString( 'Show the note to admins', $html );
+		$this->assertStringContainsString( 'Admins see one line under each protected form. Visitors never see it.', $html );
+	}
+
+	public function test_the_admin_note_switch_saves_one_or_zero() {
+		$this->assertSame( '1', AdminNote::sanitize( '1' ) );
+		$this->assertSame( '0', AdminNote::sanitize( '0' ), 'The hidden field sends 0 when the box is unticked.' );
+		$this->assertSame( '1', AdminNote::sanitize( true ) );
+		$this->assertSame( '0', AdminNote::sanitize( null ) );
+		$this->assertSame( '0', AdminNote::sanitize( 'yes' ) );
+		$this->assertSame( '0', AdminNote::sanitize( array( '1' ) ) );
+	}
+
+	public function test_the_admin_note_switch_is_saved_autoloaded() {
+		global $wpdb;
+		delete_option( AdminNote::OPTION );
+		update_option( AdminNote::OPTION, '0' );
+		$this->assertSame( '0', get_option( AdminNote::OPTION ) );
+		$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", AdminNote::OPTION ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertContains( $autoload, wp_autoload_values_to_autoload() );
+	}
+
+	public function test_the_admin_note_switch_is_saved_by_the_settings_group() {
+		// options.php checks the capability of the group a setting is registered under.
+		$this->assertContains( AdminNote::OPTION, $GLOBALS['new_whitelist_options'][ Settings::OPTION ] );
 	}
 }
