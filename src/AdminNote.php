@@ -57,6 +57,16 @@ final class AdminNote {
 	}
 
 	/**
+	 * What the Settings checkbox saves: '1' or '0' only. Anything but a ticked box (or the value 1)
+	 * saves '0', so a stored value never means "on" by accident.
+	 *
+	 * @param mixed $input The submitted value.
+	 */
+	public static function sanitize( $input ): string {
+		return ( true === $input || '1' === $input || 1 === $input ) ? '1' : '0';
+	}
+
+	/**
 	 * The option is off. Read from the autoloaded options, so it costs no query.
 	 */
 	private static function is_off(): bool {

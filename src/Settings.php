@@ -59,7 +59,7 @@ final class Settings {
 	 * @return bool|null
 	 */
 	public static function autoload( $autoload, $option ) {
-		if ( Plugin::FORMS_OFF === $option ) {
+		if ( in_array( $option, array( Plugin::FORMS_OFF, AdminNote::OPTION ), true ) ) {
 			return true;
 		}
 		return self::OPTION === $option ? false : $autoload;
@@ -86,6 +86,15 @@ final class Settings {
 			array(
 				'type'              => 'array',
 				'sanitize_callback' => array( self::class, 'sanitize_forms_off' ),
+				'show_in_rest'      => false,
+			)
+		);
+		register_setting(
+			self::OPTION,
+			AdminNote::OPTION,
+			array(
+				'type'              => 'string',
+				'sanitize_callback' => array( AdminNote::class, 'sanitize' ),
 				'show_in_rest'      => false,
 			)
 		);
@@ -201,6 +210,7 @@ final class Settings {
 		settings_fields( self::OPTION );
 		echo '<table class="form-table" role="presentation"><tbody>';
 		self::render_forms();
+		self::render_admin_note();
 		self::render_list(
 			'allow_emails',
 			__( 'Never check these email addresses', 'performant-spam-protection' ),
@@ -233,6 +243,20 @@ final class Settings {
 			echo esc_html( (string) apply_filters( 'perfspam_form_name', $slug, $slug ) ) . '</label><br>';
 		}
 		echo '</fieldset><p class="description" id="perfspam-forms-help">' . esc_html__( 'Unticked forms are not checked, and nothing from them is logged.', 'performant-spam-protection' ) . '</p></td></tr>';
+	}
+
+	/**
+	 * The "Show the note to admins" switch (SPEC §12.2 F10): on until saved off. The hidden 0 comes
+	 * first, so a ticked box (sent after it) wins, and an unticked one still saves 0.
+	 */
+	private static function render_admin_note(): void {
+		$id = 'perfspam-admin-note';
+		$on = '0' !== (string) get_option( AdminNote::OPTION, '1' );
+		echo '<tr><th scope="row">' . esc_html__( 'Protection note', 'performant-spam-protection' ) . '</th><td>';
+		echo '<input type="hidden" name="' . esc_attr( AdminNote::OPTION ) . '" value="0">';
+		echo '<label for="' . esc_attr( $id ) . '"><input type="checkbox" id="' . esc_attr( $id ) . '" name="' . esc_attr( AdminNote::OPTION ) . '" value="1" aria-describedby="' . esc_attr( $id ) . '-help"' . checked( $on, true, false ) . '> ';
+		echo esc_html__( 'Show the note to admins', 'performant-spam-protection' ) . '</label>';
+		echo '<p class="description" id="' . esc_attr( $id ) . '-help">' . esc_html__( 'Admins see one line under each protected form. Visitors never see it.', 'performant-spam-protection' ) . '</p></td></tr>';
 	}
 
 	/**
