@@ -14,6 +14,7 @@ parameters:
 		- tests/phpstan-stubs/fluentforms.php
 		- tests/phpstan-stubs/formidable.php
 		- tests/phpstan-stubs/caldera-forms.php
+		- tests/phpstan-stubs/theme-my-login.php
 		- tests/phpstan-stubs/bbpress.php
 		- tests/phpstan-stubs/wp-cli.php
 	bootstrapFiles:

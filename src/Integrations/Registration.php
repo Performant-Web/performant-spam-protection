@@ -94,7 +94,7 @@ final class Registration {
 	 * wp-login.php the script is printed by login_footer, which core hooks to wp_print_footer_scripts.
 	 */
 	public static function render(): void {
-		if ( ! self::is_open() ) {
+		if ( ! self::is_open() || ThemeMyLogin::in_its_form() ) {
 			return;
 		}
 		echo Assets::protect( self::FORM ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts in Assets and Honeypot.
@@ -119,7 +119,8 @@ final class Registration {
 	 * @return mixed The errors, with ours added on a block.
 	 */
 	public static function judge_registration( $errors, $user_login = '', $user_email = '' ) {
-		if ( ! $errors instanceof WP_Error || is_multisite() || ! self::is_open() ) {
+		// Theme My Login's form is judged by ThemeMyLogin, or by nothing when it is switched off.
+		if ( ! $errors instanceof WP_Error || is_multisite() || ! self::is_open() || ThemeMyLogin::is_request() ) {
 			return $errors;
 		}
 		$reason = self::failure( (string) $user_login, (string) $user_email );
