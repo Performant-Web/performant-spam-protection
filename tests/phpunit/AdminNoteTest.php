@@ -67,15 +67,23 @@ class AdminNoteTest extends WP_UnitTestCase {
 		remove_filter( 'perfspam_capability', $cap );
 	}
 
-	public function test_no_line_in_rest_or_feed_or_ajax(): void {
+	public function test_no_line_in_feed_or_ajax(): void {
 		$this->as_role( 'administrator' );
-		$rest = static fn() => true;
-		add_filter( 'wp_doing_ajax', $rest );
+		$on = static fn() => true;
+		add_filter( 'wp_doing_ajax', $on );
 		$this->assertSame( '', AdminNote::html( 'comments' ) );
-		remove_filter( 'wp_doing_ajax', $rest );
+		remove_filter( 'wp_doing_ajax', $on );
 
 		$this->go_to( get_feed_link() );
 		$this->assertSame( '', AdminNote::html( 'comments' ) );
 		$this->go_to( '/' );
+	}
+
+	public function test_no_line_in_cron(): void {
+		$this->as_role( 'administrator' );
+		$on = static fn() => true;
+		add_filter( 'wp_doing_cron', $on );
+		$this->assertSame( '', AdminNote::html( 'comments' ) );
+		remove_filter( 'wp_doing_cron', $on );
 	}
 }

@@ -103,8 +103,10 @@ class ReleaseRouteTest extends WP_UnitTestCase {
 		$id = $this->held();
 		$this->login( 'editor' );
 		$this->assertSame( 403, $this->release( $id )->get_status() );
-		add_filter( 'perfspam_capability', static fn() => 'moderate_comments' );
+		$cap = static fn() => 'moderate_comments';
+		add_filter( 'perfspam_capability', $cap );
 		$this->assertSame( 200, $this->release( $id )->get_status() );
+		remove_filter( 'perfspam_capability', $cap );
 	}
 
 	public function test_the_error_statuses() {
