@@ -31,7 +31,8 @@ final class Assets {
 		return Honeypot::field()
 			. '<input type="hidden" name="perfspam_token" value="">'
 			. '<input type="hidden" name="perfspam_started" value="">'
-			. sprintf( '<span hidden data-perfspam-form="%s"></span>', esc_attr( $form ) );
+			. sprintf( '<span hidden data-perfspam-form="%s"></span>', esc_attr( $form ) )
+			. AdminNote::html( $form );
 	}
 
 	/**
