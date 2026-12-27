@@ -106,6 +106,14 @@ class StatusTabTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '### Performant Spam Protection', $html );
 	}
 
+	public function test_the_diagnostics_box_is_named_by_its_heading() {
+		$this->login( 'administrator' );
+		$html = $this->render();
+		$this->assertStringContainsString( '<h2 id="perfspam-diagnostics-title">Copy diagnostics</h2>', $html );
+		$this->assertStringContainsString( 'aria-labelledby="perfspam-diagnostics-title"', $html );
+		$this->assertStringContainsString( 'aria-describedby="perfspam-diagnostics-help"', $html );
+	}
+
 	public function test_no_rows_shows_the_empty_text() {
 		$this->login( 'administrator' );
 		$this->add( 'comments', 'honeypot', 40 );

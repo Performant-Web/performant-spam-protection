@@ -247,6 +247,13 @@ class LogScreenTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'three', $html );
 	}
 
+	public function test_each_row_checkbox_has_a_screen_reader_label() {
+		$this->login( 'administrator' );
+		$id   = $this->add( 'one' );
+		$html = $this->render();
+		$this->assertMatchesRegularExpression( '/<label class="screen-reader-text" for="perfspam-cb-' . $id . '">Select the submission received [^<]+<\/label><input type="checkbox" name="ids\[\]" value="' . $id . '" id="perfspam-cb-' . $id . '" \/>/', $html );
+	}
+
 	public function test_no_rows_prints_nothing_blocked_yet() {
 		$this->login( 'administrator' );
 		$this->assertStringContainsString( 'Nothing blocked yet.', $this->render() );
