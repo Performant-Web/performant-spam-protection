@@ -210,7 +210,14 @@ final class LogTable extends \WP_List_Table {
 	 * @param array<string, mixed> $item Row.
 	 */
 	protected function column_cb( $item ): string {
-		return sprintf( '<input type="checkbox" name="ids[]" value="%d" />', (int) $item['id'] );
+		$id   = (int) $item['id'];
+		$time = get_date_from_gmt( (string) $item['ts'], get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) );
+		return sprintf(
+			'<label class="screen-reader-text" for="perfspam-cb-%1$d">%2$s</label><input type="checkbox" name="ids[]" value="%1$d" id="perfspam-cb-%1$d" />',
+			$id,
+			/* translators: %s: the date and time the submission was received. */
+			esc_html( sprintf( __( 'Select the submission received %s', 'performant-spam-protection' ), $time ) )
+		);
 	}
 
 	/**

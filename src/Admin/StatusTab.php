@@ -114,9 +114,9 @@ final class StatusTab {
 	 * @param string $text The block.
 	 */
 	private static function render_diagnostics( string $text ): void {
-		echo '<h2>' . esc_html__( 'Copy diagnostics', 'performant-spam-protection' ) . '</h2>';
+		echo '<h2 id="perfspam-diagnostics-title">' . esc_html__( 'Copy diagnostics', 'performant-spam-protection' ) . '</h2>';
 		echo '<p id="perfspam-diagnostics-help">' . esc_html__( 'Paste this into a support request. It holds versions, counts and settings, nothing anyone typed.', 'performant-spam-protection' ) . '</p>';
-		echo '<textarea id="perfspam-diagnostics" class="large-text code" rows="16" readonly aria-describedby="perfspam-diagnostics-help">' . esc_textarea( $text ) . '</textarea>';
+		echo '<textarea id="perfspam-diagnostics" class="large-text code" rows="16" readonly aria-labelledby="perfspam-diagnostics-title" aria-describedby="perfspam-diagnostics-help">' . esc_textarea( $text ) . '</textarea>';
 		echo '<p><button type="button" class="button" id="perfspam-copy" hidden>' . esc_html__( 'Copy', 'performant-spam-protection' ) . '</button> ';
 		echo '<span id="perfspam-copied" aria-live="polite" data-text="' . esc_attr__( 'Copied.', 'performant-spam-protection' ) . '"></span></p>';
 	}
