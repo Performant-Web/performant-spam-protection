@@ -8,6 +8,6 @@
 
 **v0.2** (SPEC §12: more forms F9, the admin note F10). Mike, 2026-12-25: v0.2 issues do not wait for the v0.1 release.
 
-**v0.2 build order:** the three form integrations (F9) first, one issue each; they depend only on the v0.1 pieces they share (`Log`, `Token`, `Verdict`, `Release`, the form switch), so each can start once those exist. Then the admin note (F10): `AdminNote`, the Settings switch, then the cache test.
+**v0.2 build order:** the two form integrations (F9, Caldera Forms and Theme My Login) first, one issue each; they depend only on the v0.1 pieces they share (`Log`, `Token`, `Verdict`, `Release`, the form switch), so each can start once those exist. Then the admin note (F10): `AdminNote`, the Settings switch, then the cache test.
 
 **Next:** feedback from the first users, then the rest of the **later** rows (Gravity Forms, Elementor Forms and Divi form, once Mike decides; see the v0.2 PR), then the Pro candidates in SPEC §6 (in the Pro repo, once v0.1 ships).
