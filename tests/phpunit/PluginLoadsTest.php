@@ -168,6 +168,46 @@ class PluginLoadsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * With FORM_PLUGINS=on, a missing folder fails its row rather than skipping it (#46).
+	 */
+	public function test_a_missing_form_plugin_fails_when_forms_are_on() {
+		$this->set_form_plugins_env( 'on' );
+		try {
+			$this->test_form_plugin_present_is_loaded( 'perfspam-not-here/plugin.php', 'PERFSPAM_NOT_HERE' );
+			$this->fail( 'A missing form plugin must fail its row when FORM_PLUGINS=on.' );
+		} catch ( \PHPUnit\Framework\AssertionFailedError $e ) {
+			$this->assertStringContainsString( 'perfspam-not-here is missing though FORM_PLUGINS=on.', $e->getMessage() );
+		} finally {
+			$this->set_form_plugins_env( null );
+		}
+	}
+
+	/**
+	 * With FORM_PLUGINS=off, or unknown, a missing folder skips its row, as before (#46).
+	 */
+	public function test_a_missing_form_plugin_skips_when_forms_are_off() {
+		$this->set_form_plugins_env( 'off' );
+		try {
+			$this->test_form_plugin_present_is_loaded( 'perfspam-not-here/plugin.php', 'PERFSPAM_NOT_HERE' );
+			$this->fail( 'A missing form plugin must skip its row when FORM_PLUGINS=off.' );
+		} catch ( \Throwable $e ) {
+			$this->assertStringContainsString( 'perfspam-not-here is not installed', $e->getMessage() );
+		} finally {
+			$this->set_form_plugins_env( null );
+		}
+	}
+
+	/**
+	 * Set the FORM_PLUGINS value the bootstrap receives from compose.yaml; null unsets it.
+	 *
+	 * @param string|null $value 'on', 'off', or null for unknown.
+	 */
+	private function set_form_plugins_env( ?string $value ): void {
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Stands in for compose.yaml's PERFSPAM_FORM_PLUGINS, read at runtime.
+		putenv( null === $value ? 'PERFSPAM_FORM_PLUGINS' : 'PERFSPAM_FORM_PLUGINS=' . $value );
+	}
+
+	/**
 	 * The form plugins and what each defines.
 	 *
 	 * @return array<string, array{string, string}>
