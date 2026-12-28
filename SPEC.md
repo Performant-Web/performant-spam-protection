@@ -37,7 +37,8 @@ Against **WP Armour Honeypot Anti Spam** (400,000+, 5.0★), free:
 | Contact Form 7, WPForms, Fluent Forms | v0.1 | F1 |
 | Formidable Forms, bbPress | **v0.1 (added 12-16)** | F1: both are free and installable in CI, so there is no reason to trail them |
 | Gravity Forms (simple forms), Elementor Forms, Divi form | later | paid products we cannot install in CI; Decision 3 |
-| Caldera Forms, Toolset Forms, Theme My Login | later | from support requests |
+| Toolset Forms | later | paid; not claimed for v0.2 (Mike, 12-28); revisit if support requests ask |
+| Caldera Forms, Theme My Login | later | from support requests |
 | WooCommerce registration | v0.1 (theirs is paid) | F1 |
 | Honeypot added by JavaScript, no captcha | v0.1, plus timing and a signed token | F2 |
 | Spam statistics | v0.1 | F7 |
@@ -111,16 +112,16 @@ Everything above is v0.1 and is unchanged. v0.2 is built on the same components,
 ### 12.1 Parity rows (continuing §4's table)
 | Their free version | Ours | Where |
 | --- | --- | --- |
-| Caldera Forms, Toolset Forms, Theme My Login | **v0.2** | F9 |
+| Caldera Forms, Theme My Login | **v0.2** | F9 |
 | "Protection is active" note under a form, for admins only | **v0.2** | F10 |
 | Gravity Forms (simple forms), Elementor Forms, Divi form | later (stays) | paid products; not written into v0.2, see the PR's "Decisions for Mike" |
 
 ### 12.2 Scope (continuing §6)
-- **F9 More forms (v0.2).** Caldera Forms, Toolset Forms and Theme My Login (its registration form), each one integration class loaded only when that plugin is active, with the same switch (`perfspam_forms_off`), form name (`perfspam_form_name`), log row and Not spam delivery (`Release::register()`) as F1 to F4. Covered by the same three checks (F2), the same allow-lists (F5) and the same no-JavaScript rule (F6).
+- **F9 More forms (v0.2).** Caldera Forms and Theme My Login (its registration form), each one integration class loaded only when that plugin is active, with the same switch (`perfspam_forms_off`), form name (`perfspam_form_name`), log row and Not spam delivery (`Release::register()`) as F1 to F4. Covered by the same three checks (F2), the same allow-lists (F5) and the same no-JavaScript rule (F6).
 - **F10 "Protection is active" note (v0.2).** Under a protected form, only a logged-in user who has the `perfspam_capability` capability sees one line: "Spam Protection is active on this form." (a link to Settings → Spam Protection). A visitor, or a logged-in user without the capability, sees nothing, and the page's HTML for them is identical to today's. Setting `Show the note to admins` on the Settings tab, on by default (option `perfspam_admin_note`, autoloaded); filter `perfspam_show_admin_note`.
 
 ### 12.3 Components (adds to §7's list; one class each)
-`Integrations\CalderaForms`, `Integrations\ToolsetForms`, `Integrations\ThemeMyLogin` (F9); `AdminNote` (F10: decides whether the line is printed and prints it). `Assets` and `Settings` gain the switch; no other component changes.
+`Integrations\CalderaForms`, `Integrations\ThemeMyLogin` (F9); `AdminNote` (F10: decides whether the line is printed and prints it). `Assets` and `Settings` gain the switch; no other component changes.
 
 ### 12.4 States
 | | Empty | Error | Permission |
@@ -129,7 +130,7 @@ Everything above is v0.1 and is unchanged. v0.2 is built on the same components,
 | F10 | Switch off, or no protected form on the page: nothing printed. | If the capability check cannot run (no user), nothing is printed; never an error shown to a visitor. | Printed only when `current_user_can( perfspam_capability )`; never in a feed, REST response or email. |
 
 ### 12.5 Given, when, then
-- **F9.** *Given* Caldera Forms (or Toolset Forms, or Theme My Login) is active and its form is protected, *when* a visitor focuses, types, waits and sends, *then* the form's own success path runs and nothing is logged. *Given* a robot sends it instantly or with the honeypot filled, *when* it submits, *then* it is blocked, a row is stored with the plain reason, and nothing is delivered. *Given* a held row from such a form, *when* an admin clicks Not spam, *then* the form's normal path delivers it and the row is marked released. *Given* the form is switched off in `perfspam_forms_off`, *when* anything is sent, *then* it is not checked and not logged. *Given* the plugin is deactivated, *when* Not spam is clicked, *then* `422 perfspam_no_delivery` and the row stays held.
+- **F9.** *Given* Caldera Forms (or Theme My Login) is active and its form is protected, *when* a visitor focuses, types, waits and sends, *then* the form's own success path runs and nothing is logged. *Given* a robot sends it instantly or with the honeypot filled, *when* it submits, *then* it is blocked, a row is stored with the plain reason, and nothing is delivered. *Given* a held row from such a form, *when* an admin clicks Not spam, *then* the form's normal path delivers it and the row is marked released. *Given* the form is switched off in `perfspam_forms_off`, *when* anything is sent, *then* it is not checked and not logged. *Given* the plugin is deactivated, *when* Not spam is clicked, *then* `422 perfspam_no_delivery` and the row stays held.
 - **F10.** *Given* an admin views a page with a protected form, *when* the note switch is on, *then* the line shows under the form. *Given* a visitor views the same page, *then* the HTML has no note. *Given* the switch is off, *then* nobody sees it. *Given* the admin's response is stored by a page cache and served to a visitor, *then* the visitor must still see no note (see the cache test in §12.7).
 
 ### 12.6 Budget (adds to §8)
@@ -144,5 +145,5 @@ Everything above is v0.1 and is unchanged. v0.2 is built on the same components,
 No new outside call, dependency, cookie, visible field for visitors or stored personal data: v0.2 stores what v0.1 stores. F10 adds nothing to a visitor's page (Must never 3, 4 and 6 hold). Uninstall is unchanged except for the one new option (`perfspam_admin_note`), which the existing `perfspam_` sweep already removes.
 
 ### 12.9 Open questions
-- Which of Caldera Forms, Toolset Forms and Theme My Login can be installed in CI without a licence? SPEC.md says only "from support requests". Any that cannot are covered by PHPUnit with a fake of the form's entry point, and their Playwright spec is left out until the developer has checked and said so on the issue.
+- Which of Caldera Forms and Theme My Login can be installed in CI without a licence? SPEC.md says only "from support requests". Any that cannot are covered by PHPUnit with a fake of the form's entry point, and their Playwright spec is left out until the developer has checked and said so on the issue.
 - Does the admin's note ever reach a visitor through a page cache that does not skip logged-in users? §12.7's cache test decides; if it fails, F10 moves to a script-rendered note and comes back to Mike.
