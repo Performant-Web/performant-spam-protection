@@ -1,4 +1,5 @@
 === Performant Spam Protection ===
+Contributors: performantweb
 Tags: spam, anti-spam, honeypot, contact form, comments
 Requires at least: 6.8
 Tested up to: 7.2
