@@ -19,6 +19,7 @@ if ( ! file_exists( $perfspam_tests_dir . '/includes/functions.php' ) ) {
 define( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH', dirname( __DIR__, 2 ) . '/vendor/yoast/phpunit-polyfills' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound
 
 require_once $perfspam_tests_dir . '/includes/functions.php';
+require_once __DIR__ . '/accessible.php';
 
 // WooCommerce and the form plugins of SPEC §9, each when the site has it (both on by default in
 // .dev.env: WOOCOMMERCE=on, FORM_PLUGINS=on); each integration's tests skip without its plugin.
