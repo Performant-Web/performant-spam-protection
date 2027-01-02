@@ -83,7 +83,30 @@ class AssetsTest extends WP_UnitTestCase {
 		$second = Assets::protect( 'comments' );
 
 		$this->assertSame( $first, $second );
-		$this->assertDoesNotMatchRegularExpression( '/\d{10}/', $first );
+		// The honeypot's name is 10 hex characters from a hash: on about 1 site in 100 all of them are digits.
+		$this->assertDoesNotMatchRegularExpression( '/\d{10}/', str_replace( Honeypot::name(), '', $first ) );
+	}
+
+	public function test_a_honeypot_name_of_ten_digits_is_not_taken_for_a_timestamp() {
+		$salt = '';
+		add_filter(
+			'salt',
+			static function ( $cached ) use ( &$salt ) {
+				return '' === $salt ? $cached : $salt;
+			}
+		);
+		for ( $i = 0; $i < 5000; $i++ ) {
+			$salt = 'try-' . $i;
+			if ( preg_match( '/^f\d{10}$/', Honeypot::name() ) ) {
+				break;
+			}
+		}
+		$this->assertMatchesRegularExpression( '/^f\d{10}$/', Honeypot::name(), 'No salt found that makes an all-digit name.' );
+
+		$markup = Assets::protect( 'comments' );
+
+		$this->assertStringContainsString( Honeypot::name(), $markup );
+		$this->assertDoesNotMatchRegularExpression( '/\d{10}/', str_replace( Honeypot::name(), '', $markup ) );
 	}
 
 	public function test_the_script_is_small_enough_for_the_front_end_budget() {
