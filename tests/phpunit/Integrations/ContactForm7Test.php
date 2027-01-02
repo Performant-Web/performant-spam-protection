@@ -259,8 +259,7 @@ class ContactForm7Test extends WP_UnitTestCase {
 	 */
 	private function reset_submission(): void {
 		if ( class_exists( 'WPCF7_Submission' ) ) {
-			$instance = new \ReflectionProperty( \WPCF7_Submission::class, 'instance' );
-			$instance->setAccessible( true );
+			$instance = perfspam_accessible( new \ReflectionProperty( \WPCF7_Submission::class, 'instance' ) );
 			$instance->setValue( null, null );
 		}
 	}

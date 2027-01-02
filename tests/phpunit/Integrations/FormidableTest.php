@@ -230,8 +230,7 @@ class FormidableTest extends WP_UnitTestCase {
 	 * rest of the request; a test that renders a form must not leave it to the next one.
 	 */
 	private static function reset_form_state(): void {
-		$state = new \ReflectionProperty( 'FrmFormState', 'instance' );
-		$state->setAccessible( true );
+		$state = perfspam_accessible( new \ReflectionProperty( 'FrmFormState', 'instance' ) );
 		$state->setValue( null, null );
 	}
 
